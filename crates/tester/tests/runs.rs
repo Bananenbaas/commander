@@ -149,6 +149,10 @@ fn a_mouse_goes_through_the_colors_of_each_part() {
     let back = packets_in(&report, " read feature report ");
     assert_eq!(back.len(), expected.concat().len() - 1);
     assert_eq!(report.matches("The device says: done\n").count(), 24);
+    let back = "To get your old lighting back, start Razer Synapse when the test is done. \
+                Unplugging the mouse and plugging it in again may also work.\n";
+    assert_eq!(screen.matches(back).count(), 1);
+    assert!(report.contains(back));
 }
 
 #[test]

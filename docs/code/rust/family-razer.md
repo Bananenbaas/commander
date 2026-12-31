@@ -14,8 +14,8 @@ What is known of the packets, with the sources, is in
 - `paint` always gives every row, and black for what has no color. A row that is
   left out may keep its old color.
 - The size byte of a color row counts the colors that follow: `26` for 11 and
-  `4a` for 23. OpenRGB counts it so. OpenRazer sends `47` for both, and that form
-  isn't in the code.
+  `4a` for 23. OpenRGB counts it so, and the Basilisk V3 showed the right colors with
+  `26`. OpenRazer sends `47` for both, and that form isn't in the code.
 
 ## The gate
 
@@ -45,8 +45,6 @@ What is known of the packets, with the sources, is in
   colors, with the firmware. It is compared each time a program reads the models.
   A model file that gives colors to another device or firmware stops all of them
   until that list is changed too, so a build that ran no test keeps to it as well.
-- The Basilisk V3 only reads. Its color packets are known and its gate takes
-  them, but nobody has seen a color on that mouse.
 - A device without a file has no checks at all, so it isn't even asked anything.
 
 ## Answers
@@ -56,13 +54,14 @@ What is known of the packets, with the sources, is in
   belong to its question. For a brightness the
   number of the light counts too, or an old answer about the logo could pass for
   one about the wheel. The Go code looks only at the class, the command and the
-  status. Every answer of both devices in the report of December 27, 2026 passes
-  this check. No answer to a color has ever been seen.
+  status. Every answer of both devices in the reports of December 27 and 30, 2026 passes
+  this check. `fixtures/heard.txt` has the bytes of the Basilisk V3 of December 30.
 - An answer that was done also has to have the size of its question. Two questions
   are known to differ, and `has_an_answer_of` names them: the device mode of the
   BlackWidow V4 comes with size 1 instead of 2, and its polling rate with 2 instead
   of 1. The firmware always needs size 2, as it is what unlocks the colors. The size
-  of an answer to a color isn't compared, as nobody has seen one. It unlocks nothing.
+  of an answer to a color isn't compared, as it unlocks nothing. The Basilisk V3 repeats
+  the whole packet, size included. The BlackWidow V4 isn't asked for an answer.
 - `may_end_in` says for each question which "no" of the device may be passed over:
   "not supported" for all but the firmware, and "failed" for a brightness, as the
   Basilisk V3 said to the one of `00`. Any other "no" ends the session, "timed out"

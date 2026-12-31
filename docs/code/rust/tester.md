@@ -19,7 +19,8 @@ Nobody has run it on a real device yet. The maintainer reads its texts, all in
    of them and asks afterward what lit up.
 6. It writes how to get the old lighting back and where the report is. The first
    is told as soon as one packet of a color was handed to the device, also when
-   that failed or was stopped.
+   that failed or was stopped. It names starting Razer Synapse as the way, as that was
+   seen to work. It says only that unplugging may work, as nobody has tried that.
 
 Typing `stop` works at every question. While something is being sent it works
 too: then the next packet stays out. An input that ends or fails is a stop as
@@ -36,8 +37,7 @@ at once, and the report has no summary then.
 | `reported` or `tested`, with `color-frame` | its reads, and colors if the firmware is the one of the model |
 | any other | its reads |
 
-So the Basilisk V3 is only read until its model file has `color-frame`. A group
-that the device stores can't be tried at all.
+A group that the device stores can't be tried at all.
 
 ## When something goes wrong
 

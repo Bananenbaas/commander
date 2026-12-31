@@ -11,7 +11,8 @@ use hid::{Failure, Stop};
 use sim::razer::{answered, keyboard, read_only_mouse};
 use sim::{Fault, Pretend};
 
-const WAY_BACK: &str = "To get your old lighting back, unplug the keyboard and plug it in again";
+const WAY_BACK: &str = "To get your old lighting back, start Razer Synapse when the test is done. \
+                        Unplugging the keyboard and plugging it in again may also work.";
 const NOTHING_CHANGED: &str = "The test didn't change anything on your devices.";
 
 fn questions(device: &Pretend) -> usize {

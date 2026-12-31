@@ -6,7 +6,7 @@ use crate::{Group, Razer};
 
 pub(crate) type May = (&'static str, &'static [&'static str]);
 
-pub(crate) const MAY_BE_SENT_COLORS: &[May] = &[("1532:0287", &["1.3"])];
+pub(crate) const MAY_BE_SENT_COLORS: &[May] = &[("1532:0099", &["1.2"]), ("1532:0287", &["1.3"])];
 const WITH_THE_TESTER: &str = "any, with the tester";
 const ANY: &str = "any";
 

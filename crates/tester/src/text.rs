@@ -223,7 +223,7 @@ pub fn way_back(shape: Shape) -> String {
         Shape::Mouse => "mouse",
     };
     format!(
-        "The test never sent a command that saves colors on the {device}.\nTo get your old lighting back, unplug the {device} and plug it in again, or start Razer Synapse when the test is done."
+        "The test never sent a command that saves colors on the {device}.\nTo get your old lighting back, start Razer Synapse when the test is done. Unplugging the {device} and plugging it in again may also work."
     )
 }
 
