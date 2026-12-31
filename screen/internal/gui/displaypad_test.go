@@ -130,7 +130,7 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		`out.push({ id: "g703", kind: "g703" });`,
 		`return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 		`var row = el("div", "row gdevice");`,
-		`row.appendChild(el("span", "gdevice-name", r.name));`,
+		`el("span", "gdevice-name", r.name)`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

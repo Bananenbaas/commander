@@ -139,6 +139,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - Which game profile a page is, and what happens to the window after one was saved, copied, or deleted. The page itself is `games.js`, one for all game profiles and for New.
 - A page is `desktop`, `new`, or `game:` with the id of the game profile. A save can give a game profile another id, and `gameSaved` and `gameCopied` follow it only while its page is open.
 - `idOf` keeps a page whose game profile isn't in the state while `games.js` still shows it.
+- The card "What each device does" is one grid (`gamedevices.css`), so all texts start at the same place: after the longest name, up to 30% of the card. A longer name is cut with "…" and shows whole on hover and with the focus.
 - `failedLine` tells of a copy that failed while another page was open. It goes when that page is left.
 
 ## modulepages.js and mousepage.js

@@ -53,9 +53,9 @@ func TestGamePagesCards(t *testing.T) {
 		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, copying.note, copying.problem, deleteNote);",
 		"add(node, bar, problem, form, kept.node);",
 		`r.row = el("div", "row gdevice");`,
-		"add(r.row, r.name, r.what, r.help.node, r.count, r.act, r.edit);",
+		`add(r.row, r.name, add(el("div", "row gdevice-rest"), r.what, r.help.node, r.count, r.act, r.edit));`,
 		`r.what = el("span", "gdevice-what");`,
-		`var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));`,
+		`el("span", "gdevice-what", r.text.slice(r.name.length + 1))`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -70,17 +70,17 @@ func TestGamePagesCards(t *testing.T) {
 			t.Errorf("games.js has %s %d times, want %d", want, got, n)
 		}
 	}
-	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	css := strings.ReplaceAll(page(t, "app.css")+page(t, "gamedevices.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".gdevice { min-height: 30px; }",
+		".gdevice-rest { min-height: 30px; }",
 		".gdevice-what { flex: 0 1 auto; min-width: 0; }",
-		".gplace .gfull { margin: var(--s1) 0 0 calc(var(--gname) + var(--s2)); }",
+		".gplace .gfull { grid-column: 2; margin: var(--s1) 0 0; }",
 		".gacts { max-width: var(--measure); margin-top: var(--s4); }",
 		".gdialog .note { margin: 0 0 0 21px; }",
 		".bcheck input { margin: 0; }",
 	} {
 		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %s", want)
+			t.Errorf("app.css and gamedevices.css lack %s", want)
 		}
 	}
 	for _, gone := range []string{".gedit .banner.ask", ".banner.ask", ".gkept { gap"} {
