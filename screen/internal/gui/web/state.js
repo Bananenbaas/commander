@@ -236,6 +236,10 @@
       return Object.prototype.hasOwnProperty.call(units, id) ? units[id] : (state() || {})[id] || {};
     }
 
+    function onlyReads(id) {
+      return partOf(id).readOnly === true;
+    }
+
     function takeZones(id, zones) {
       partOf(id).zones = zones;
     }
@@ -258,6 +262,7 @@
       keyboard: keyboard,
       device: device,
       listed: listed,
+      onlyReads: onlyReads,
       refusedLines: refusedLines,
       unanswered: unanswered,
       moduleOf: moduleOf,

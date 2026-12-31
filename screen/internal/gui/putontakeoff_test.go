@@ -137,7 +137,7 @@ func TestPlaceTextsThatGo(t *testing.T) {
 			t.Errorf("games.js still has %s", gone)
 		}
 	}
-	if strings.Contains(games, "(don't switch)") || !strings.Contains(games, `var G703_ROW = "Not affected";`) {
+	if strings.Contains(games, "(don't switch)") || !strings.Contains(games, `var NOT_AFFECTED = "Not affected";`) {
 		t.Errorf("games.js still has \"(don't switch)\", or lacks the G703's row")
 	}
 	app := page(t, "app.js")

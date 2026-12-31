@@ -135,6 +135,10 @@
       }) || {};
     }
 
+    function entry() {
+      return (state().devices || []).find(function (d) { return d.id === DEVICE; });
+    }
+
     function held() {
       return !!board().held || !!pg.heldBy && pg.heldBy === state().everest;
     }
@@ -308,7 +312,7 @@
         pg.note = api.savedLater(DEVICE);
       }
       pg.connected = !!board().connected;
-      var now = JSON.stringify([board(), pg.game, own(), list, locked(), names.bare(DEVICE), state().loadError, pg.error, pg.note, pg.tab, dock.key(), api.awayNotice(DEVICE).textContent]);
+      var now = JSON.stringify([board(), pg.game, own(), list, locked(), names.bare(DEVICE), state().loadError, pg.error, pg.note, pg.tab, dock.key(), entry()]);
       if (pg.visible && now !== pg.drawn) {
         pg.drawn = now;
         redraw(list);

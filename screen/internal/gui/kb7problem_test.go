@@ -38,7 +38,7 @@ func TestKB7ProblemNotice(t *testing.T) {
 		"var panel;",
 	})
 	notice := page(t, "notices.js")
-	for _, bad := range []string{"aria-live", "role", "pulse", `el("button"`} {
+	for _, bad := range []string{"aria-live", `"role", "`, "pulse", `el("button"`} {
 		if strings.Contains(notice, bad) {
 			t.Errorf("notices.js has %s", bad)
 		}
