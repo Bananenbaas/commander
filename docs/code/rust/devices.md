@@ -116,6 +116,9 @@ Razer has none, so only a pretend maker in the tests has them.
   the same limit: 180 s after it began (`LONGEST_WRITE`) a write is told as `unknown`, its
   device is `silent`, and nothing waits for it anymore. That is also so after a panic in the
   router, and however many messages still come in.
+- When such a write ends after the 0.8 s that devices get at the end, the program ends at
+  once. It doesn't wait for the handle, which the system closes with the program. The write
+  itself is over by then.
 - A save that waits when the device is let go isn't started. It gets `stopping`.
 - `critical_ms` counts the running write and those that wait, with the time that the
   maker gives for one. The time of a write starts when its thread begins it, and not
