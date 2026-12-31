@@ -8,17 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"sync"
-	"syscall"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-const (
-	createNoWindow = 0x08000000
-	closeWait      = 2 * time.Second
-)
+const closeWait = 2 * time.Second
 
 type group struct {
 	mu  sync.Mutex
@@ -45,18 +41,35 @@ func startGroup(cmd *exec.Cmd, o Options) (*group, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow | windows.CREATE_SUSPENDED}
-	if err := cmd.Start(); err != nil {
-		windows.CloseHandle(job)
-		return nil, err
-	}
-	if err := joinJob(job, uint32(cmd.Process.Pid), o.Image); err != nil {
-		cmd.Process.Kill()
-		cmd.Wait()
+	if err := startInJob(cmd, job, o.Image); err != nil {
 		windows.CloseHandle(job)
 		return nil, err
 	}
 	return &group{job: job}, nil
+}
+
+func startInJob(cmd *exec.Cmd, job windows.Handle, image *os.File) error {
+	made, err := create(cmd, job)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(made.Process)
+	defer windows.CloseHandle(made.Thread)
+	cmd.Process, err = os.FindProcess(int(made.ProcessId))
+	if err == nil && image != nil {
+		err = runs(made.Process, image)
+	}
+	if err == nil {
+		_, err = windows.ResumeThread(made.Thread)
+	}
+	if err != nil {
+		windows.TerminateProcess(made.Process, 1)
+		windows.WaitForSingleObject(made.Process, uint32(closeWait.Milliseconds()))
+		if cmd.Process != nil {
+			cmd.Process.Release()
+		}
+	}
+	return err
 }
 
 func newJob(alone bool) (windows.Handle, error) {
@@ -122,41 +135,6 @@ func endJob(job windows.Handle) {
 		windows.WaitForSingleObject(h, uint32(max(0, time.Until(end).Milliseconds())))
 		windows.CloseHandle(h)
 	}
-}
-
-func joinJob(job windows.Handle, pid uint32, image *os.File) error {
-	process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-	if err != nil {
-		return err
-	}
-	defer windows.CloseHandle(process)
-	if err := windows.AssignProcessToJobObject(job, process); err != nil {
-		return err
-	}
-	if image != nil {
-		if err := runs(process, image); err != nil {
-			return err
-		}
-	}
-	threads, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPTHREAD, 0)
-	if err != nil {
-		return err
-	}
-	defer windows.CloseHandle(threads)
-	var entry windows.ThreadEntry32
-	entry.Size = uint32(unsafe.Sizeof(entry))
-	for err = windows.Thread32First(threads, &entry); err == nil; err = windows.Thread32Next(threads, &entry) {
-		if entry.OwnerProcessID == pid {
-			thread, err := windows.OpenThread(windows.THREAD_SUSPEND_RESUME, false, entry.ThreadID)
-			if err != nil {
-				return err
-			}
-			defer windows.CloseHandle(thread)
-			_, err = windows.ResumeThread(thread)
-			return err
-		}
-	}
-	return err
 }
 
 func runs(process windows.Handle, image *os.File) error {
