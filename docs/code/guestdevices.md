@@ -133,7 +133,8 @@ with a mouse that doesn't let go at the stop. Every call to a module and its tim
 stop go through `StopTogether`, and how long the stop takes is checked too: a second longer only when a device hangs and the
 program ran. In two of the cases nothing is plugged in, from the start or from the middle on, and the program must not run
 at the end. `faults_windows_test.go` repeats five cases with a real process, which
-is the test program itself. Add a case for every new way in which the program can fail.
+is the test program itself. The clock is real there, so the order of the calls must be the same and the times only about the
+same, and the story waits until the log names the fault. Add a case for every new way in which the program can fail.
 
 ## The tests with the program from Rust
 
