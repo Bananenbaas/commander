@@ -151,7 +151,10 @@ fn the_pretend_computer_follows_a_file() {
             return line["data"]["usb"].clone();
         }
     };
+    let changed = r#""call":"devices_changed","within":5000,"args":{}}"#;
+    std::thread::sleep(Duration::from_secs(1));
     writeln!(stdin, "{HELLO}").unwrap();
+    writeln!(stdin, r#"{{"id":4,{changed}"#).unwrap();
     let mut found = [until("found"), until("found")].map(|usb| usb.to_string());
     found.sort();
     assert_eq!(found, [r#""1532:ff01""#, r#""1532:ff02""#]);
@@ -161,8 +164,7 @@ fn the_pretend_computer_follows_a_file() {
         .unwrap();
     more.write_all(b"se\n").unwrap();
     std::thread::sleep(Duration::from_secs(1));
-    let changed = r#"{"id":5,"call":"devices_changed","within":5000,"args":{}}"#;
-    writeln!(stdin, "{changed}").unwrap();
+    writeln!(stdin, r#"{{"id":5,{changed}"#).unwrap();
     until("gone");
     drop(stdin);
     let done = program.wait_with_output().unwrap();
