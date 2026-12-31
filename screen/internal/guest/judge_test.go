@@ -160,7 +160,7 @@ func (w *world) answers() bool {
 	switch {
 	case j.isBroken:
 		return false
-	case j.pinged >= j.woke && now-j.pinged < roomToAnswer:
+	case now-j.pinged < roomToAnswer:
 		return true
 	}
 	for _, at := range j.pings {

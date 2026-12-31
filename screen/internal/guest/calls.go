@@ -74,6 +74,14 @@ func (l *line) opened(unit Unit) (n int) {
 	return n
 }
 
+func (l *line) asksAgain(id Count, now time.Time) {
+	for i := range l.open {
+		if a := &l.open[i]; a.id == id {
+			a.due = now.Add(a.wait)
+		}
+	}
+}
+
 func (l *line) take(id Count) (a asked, inTime, known bool) {
 	same := func(a asked) bool { return a.id == id }
 	if i := slices.IndexFunc(l.open, same); i >= 0 {

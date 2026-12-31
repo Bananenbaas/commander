@@ -191,7 +191,8 @@ check. So the folder must be one that only the user and administrators can write
   whatever its older statuses say.
 - One late `ping` never ends the program, also after hours of silence, because a PC
   that wakes up looks just like that. When something happens more than 5 s after the timer
-  should have gone off, the PC slept, and the late pings and the silence count from then.
+  should have gone off, the PC slept. The late pings and the silence count from then, what is
+  down is let go, and a `ping` that was out gets its second again.
 - When 1,024 calls whose answer still matters have none, the program counts as hung. Go
   can't forget them: a late answer to `ping` can still protect a write, and one to
   `release` can close a device.

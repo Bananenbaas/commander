@@ -528,6 +528,8 @@ func TestAPCThatSleptDoesNotMakeTheProgramHang(t *testing.T) {
 				t.Errorf("%+v", got)
 			}
 			clock.advance(8 * time.Hour)
+			synctest.Wait()
+			clock.advance(time.Second)
 			r.answersPing()
 			synctest.Wait()
 			if len(r.ends()) != 0 {

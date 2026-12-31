@@ -256,6 +256,34 @@ func TestTheTimeThatThePCSleptIsNoTimeOfAWrite(t *testing.T) {
 	}
 }
 
+func TestAfterASleepOfThePCThereIsRoomForAnAnswer(t *testing.T) {
+	p := inPlay(t)
+	p.goesOn(5*time.Second, always(0))
+	p.saves(time.Millisecond)
+	p.goesOn(2500*time.Millisecond, always(time.Millisecond))
+	p.stops(time.Hour)
+	p.passes(time.Second)
+	p.did = nil
+	p.sleepsFor(8 * time.Hour)
+	p.happens(tick{})
+	p.passes(2*time.Second - 1)
+	p.wantNo("in 2 s after the PC woke", "send release", "send stop", "end")
+	p.passes(1)
+	p.has("after 2 s without an answer", "send release")
+}
+
+func TestWhatIsDownWhenThePCSleptIsLetGoAtOnce(t *testing.T) {
+	p := inPlay(t)
+	p.says(pressLine("u4", 1, 3, 5, true))
+	p.passes(5 * time.Second)
+	p.reply("ping", alive(0))
+	p.says(pressLine("u4", 1, 4, 6, true))
+	p.did = nil
+	p.sleepsFor(8 * time.Hour)
+	p.says(statusLine("u4", 1, 5, StateReady))
+	p.has("whatever comes first", "release u4")
+}
+
 func TestAnAnswerThatEndsALongWaitIsNoSleepOfThePC(t *testing.T) {
 	p := inPlay(t)
 	p.goesOn(5*time.Second, always(0))
