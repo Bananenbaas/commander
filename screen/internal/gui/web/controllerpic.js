@@ -6,6 +6,7 @@
   var node = MOUSE.node;
   var MOST_IN_ONE_COLUMN = 4;
   var WIDTH = { one: 100, two: 180 };
+  var LEAST_FOR_TWO = 550;
   var MIDDLE = 160;
   var CORNER = 16;
   var SCREW = { in: 17, r: 4.5 };
@@ -134,5 +135,9 @@
     return made;
   }
 
-  window.CommanderControllerPic = { stage: stage };
+  function least(count) {
+    return count > MOST_IN_ONE_COLUMN ? LEAST_FOR_TWO : 0;
+  }
+
+  window.CommanderControllerPic = { stage: stage, least: least };
 })();

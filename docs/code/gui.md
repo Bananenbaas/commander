@@ -174,6 +174,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - The drawing of a lighting controller of any maker, as another `opts.stage` for `observe`. It is of no real box: up to four channels stand in one column on the left, and from five the first half stands left and the rest right. The numbers are the places in the list of channels.
 - A channel without lights has an open connector: a dashed edge with pins, no line to its card, and no click. A channel that can't be set has a closed one with a line, and stays out of `pickable`.
 - The rows are as far apart as a card is high, so every line is straight. More than three in a column make the drawing taller (`cp-tall`).
+- A card is at least 158 px wide, so that "Not set by Commander" fits. With two columns the drawing then needs 550 px (`least`) before it is large enough for straight lines. With less room the cards stand alone.
 - `controllerpic.css` hides the box when it has no cards and no drawing, as in a narrow window while no lights are connected.
 
 ## devicepage.js

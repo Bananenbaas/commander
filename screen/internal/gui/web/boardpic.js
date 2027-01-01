@@ -377,7 +377,7 @@
       }
     }
     var watch = new ResizeObserver(function (entries) {
-      show(entries[0].contentRect.width >= 520);
+      show(entries[0].contentRect.width >= (opts.least || 520));
     });
     show(!!opts.wide);
     watch.observe(size);

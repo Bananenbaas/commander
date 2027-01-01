@@ -453,7 +453,7 @@ func TestControllerPageLayout(t *testing.T) {
 	}
 	each(t, cases, func(t *testing.T, c one) {
 		p := devicePage(t, screen{theme: c.theme}, c.device)
-		for _, width := range []int{760, 848, 856, 880, 1180} {
+		for _, width := range []int{760, 848, 870, 880, 1180} {
 			p.resize(width, 960)
 			p.pointAway()
 			at := fmt.Sprintf("%s %d", t.Name(), width)
@@ -474,10 +474,13 @@ func TestControllerPageLayout(t *testing.T) {
 			if len(slices.Compact(left)) != 1 || len(slices.Compact(right)) != 1 {
 				t.Errorf("%s: the edges are %v and %v", at, left, right)
 			}
+			var bent int
+			p.js(`Array.from(document.querySelectorAll("#main .mp-line")).map(n => n.getAttribute("d").match(/^M\S+ (\S+)H\S+L\S+ (\S+)$/)).filter(is => !is || Math.abs(is[1] - is[2]) > 0.6).length`, &bent)
+			same(t, "the lines that aren't straight at "+at, bent, 0)
+			if c.device["readOnly"] != true {
+				p.pluginFact("the drawing or the list at "+at, fmt.Sprintf(`!!document.querySelector("#main .mpic") === %v || document.querySelectorAll("#main .lpart").length < 5`, width > 870))
+			}
 		}
-		var bent int
-		p.js(`Array.from(document.querySelectorAll("#main .mp-line")).map(n => n.getAttribute("d").match(/^M\S+ (\S+)H\S+L\S+ (\S+)$/)).filter(is => !is || Math.abs(is[1] - is[2]) > 0.6).length`, &bent)
-		same(t, "the lines that aren't straight", bent, 0)
 	})
 }
 

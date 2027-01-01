@@ -41,7 +41,8 @@
   }
 
   function controller(zones) {
-    return { cls: "cpstage", label: 158, model: { zones: zones }, stage: window.CommanderControllerPic.stage };
+    var pic = window.CommanderControllerPic;
+    return { cls: "cpstage", label: 158, least: pic.least(zones.length), model: { zones: zones }, stage: pic.stage };
   }
 
   function summary(kit, zone, look) {
@@ -90,7 +91,7 @@
     return {
       node: box,
       drawing: pic.model && window.CommanderBoardPic.observe(box, pic.model, {
-        wide: page.wide, items: items, lit: lit, selected: "l" + page.selected, label: pic.label,
+        wide: page.wide, items: items, lit: lit, selected: "l" + page.selected, label: pic.label, least: pic.least,
         pickable: page.locked ? [] : pickable,
         onPick: function (key) { page.onPick(page.zones[Number(key.slice(1))].id); },
         stage: pic.stage
