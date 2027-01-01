@@ -19,6 +19,7 @@ const (
 	changeAgain = 3 * time.Second
 	lookAgain   = time.Minute
 	lookWait    = 10 * time.Second
+	lookForgets = 10 * time.Minute
 	listWait    = 5 * time.Second
 	idleWait    = time.Minute
 )
@@ -53,6 +54,7 @@ type core struct {
 	there   there
 
 	endings   map[usb]int
+	forgiven  map[usb]time.Time
 	isLighter bool
 
 	plugged   map[usb]bool
@@ -74,7 +76,7 @@ type core struct {
 }
 
 func newCore(file string) *core {
-	c := &core{file: file, devices: map[string]*owned{}, plugged: map[usb]bool{}, endings: map[usb]int{}, log: rarely{}}
+	c := &core{file: file, devices: map[string]*owned{}, plugged: map[usb]bool{}, endings: map[usb]int{}, forgiven: map[usb]time.Time{}, log: rarely{}}
 	c.there = newThere(c)
 	return c
 }
@@ -242,7 +244,11 @@ func (c *core) sees(w plugged) {
 		c.forgives(func(n usb) bool {
 			_, was := before[n]
 			_, isThere := c.plugged[n]
-			return !was || !isThere
+			if was && isThere || c.now.Sub(c.forgiven[n]) < lookForgets {
+				return false
+			}
+			c.forgiven[n] = c.now
+			return true
 		})
 	}
 	for n := range c.plugged {

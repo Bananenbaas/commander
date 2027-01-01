@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/guest"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -86,12 +87,13 @@ func (w *world) startsAnew() { w.crashes, w.nameless, w.named = 0, 0, map[string
 
 type judgedBlame struct {
 	ends    map[string]int
+	looked  map[string]time.Time
 	skip    []string
 	isAgain bool
 }
 
 func newJudgedBlame() judgedBlame {
-	return judgedBlame{ends: map[string]int{}}
+	return judgedBlame{ends: map[string]int{}, looked: map[string]time.Time{}}
 }
 
 func (o *judgedBlame) isOut(usb string) bool { return o.ends[usb] >= 2 }
@@ -119,7 +121,8 @@ func (w *world) judgeBlameBefore(what happened) {
 			_, stayed[numberText(p.Product)] = j.numbers[p.Product]
 		}
 		for usb := range maps.Clone(o.ends) {
-			if e.err == nil && !stayed[usb] {
+			if e.err == nil && !stayed[usb] && o.isOut(usb) && w.now.Sub(o.looked[usb]) >= 10*time.Minute {
+				o.looked[usb] = w.now
 				o.isTriedAgain(usb)
 			}
 		}

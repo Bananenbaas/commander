@@ -88,14 +88,17 @@ says which one it was, by its USB number.
   told. Then the device is used until the next list, and can end the program once more.
 - **It is tried again** when a look at USB doesn't see it anymore or sees it as new, when it is turned on in Settings, when the
   file of the program was fetched, and when Commander starts. Then it needs two ends again. Nothing is saved.
+- **A look tries the same number again only once in 10 minutes.** A device can drop off USB by itself when it ends the program.
+  That looks as if it was unplugged, and without this it would take all the others down without end. So it costs four ends, and
+  then it stays left out. A device that is left out again and unplugged within those 10 minutes stays left out too, until it is
+  turned off and on or plugged in again later.
 - When one is left out, `Again` starts the count of the ends anew for the others. An end without a name, and the first one of a
   device, count in `guest` as always. So four devices that each end it once in 10 minutes still put it off.
 - An end that comes in during a pause counts for nobody.
 
 **What it can't do.** A device that is remembered and ends the program at the first list, before it was ever found in this run of
-Commander, isn't known by its number. Then only the log says so, and its page says "not connected". When it is turned off and on in Settings,
-every device of its maker that was left out is tried again, because it can be each of them. A device that drops off
-USB by itself when it ends the program is tried again each time a look at USB misses it, so it can go on ending the program.
+Commander, isn't known by its number. Then only the log says so, and its page says "not connected". When it is turned off and
+on in Settings, every device of its maker that was left out is tried again, because it can be each of them.
 And when a healthy device is named, because something else wrote over its memory, that one is left out after two times.
 
 ## What a state is for the window

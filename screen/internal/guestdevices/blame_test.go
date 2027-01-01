@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/guest"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
@@ -243,6 +244,61 @@ func TestADeviceThatWasGoneWhenItWasLeftOutIsTriedAgainWhenItIsBack(t *testing.T
 	p.want("left out", skipsIt, "again", "list", "put razer-mouse 3.u2", "put razer-pad 3.u3")
 	p.sees(keyboard, mouse, pad)
 	p.want("and back", skipsNone, "list")
+}
+
+func TestADeviceThatDropsOffUSBWhenItEndsTheProgramIsLeftOutForGood(t *testing.T) {
+	for _, away := range []time.Duration{200 * time.Millisecond, 2 * time.Second, 5 * time.Second} {
+		onRig(t, func(r *rig) {
+			ends, tells := 0, r.p.o.Blamed
+			r.p.o.Blamed = func(usb string) {
+				ends++
+				r.p.unplugs(theKeyboard)
+				r.d.PluggedChanged()
+				time.AfterFunc(away, func() { r.p.plugsIn(theKeyboard); r.d.PluggedChanged() })
+				tells(usb)
+			}
+			r.p.plugsIn(theKeyboard)
+			r.p.plugsIn(theMouse)
+			r.p.set(func() { r.p.bad = keyboardID })
+			r.begins()
+			time.Sleep(time.Hour)
+			if st := r.status(keyboardID); ends > 4 || !r.status(mouseID).Ready() || st.Refusal.Kind != device.Failed {
+				t.Errorf("away for %v: %d ends, %+v", away, ends, st)
+			}
+			r.p.set(func() { r.p.bad = "" })
+			r.plugs(func() { r.p.unplugs(theKeyboard) })
+			r.plugs(func() { r.p.plugsIn(theKeyboard) })
+			if st := r.status(keyboardID); !st.Ready() {
+				t.Errorf("away for %v, and plugged in again an hour later: %+v", away, st)
+			}
+		})
+	}
+}
+
+func TestALookTriesADeviceAgainOnceInTenMinutes(t *testing.T) {
+	p := withKeyboardOut(t)
+	goesAndIsBack := func() {
+		p.sees(mouse, pad)
+		p.lists()
+		p.sees(keyboard, mouse, pad)
+	}
+	goesAndIsBack()
+	p.finds("u5", theKeyboard)
+	p.lists()
+	p.endsBy(false, keyboardUSB)
+	p.findsAll("u1", "u2", "u3")
+	p.endsBy(false, keyboardUSB)
+	p.findsAll("u2", "u3")
+	p.did = nil
+	goesAndIsBack()
+	p.lists()
+	p.want("at once", "list", "take razer-keyboard", "list", keyboardOut)
+	p.sees(mouse, pad)
+	p.lists()
+	p.passes(10 * time.Minute)
+	p.did = nil
+	p.sees(keyboard, mouse, pad)
+	p.want("ten minutes later", skipsNone, "list")
 }
 
 func TestADeviceThatTheOldListStillFindsIsUsedUntilTheNextList(t *testing.T) {
