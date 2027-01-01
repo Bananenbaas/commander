@@ -18,11 +18,12 @@ use super::owned::Owned;
 use super::path;
 use crate::border::{Body, Failure, Listed, Place, Reports};
 use crate::makers::is_known;
+use crate::works_on;
 
 const TRIES: usize = 5;
 
 #[derive(Debug, Default)]
-struct Described {
+pub(super) struct Described {
     usb: Option<UsbId>,
     reports: Option<Reports>,
     body: Option<Body>,
@@ -55,13 +56,13 @@ fn list_of(wanted: impl Fn(&str) -> bool) -> Result<Vec<Listed>, Failure> {
     Ok(listed(paths, wanted, |path| describe(functions, path)))
 }
 
-fn listed(
+pub(super) fn listed(
     paths: Vec<String>,
     wanted: impl Fn(&str) -> bool,
     describe: impl Fn(&str) -> Described,
 ) -> Vec<Listed> {
     let one = |path: String| {
-        let described = describe(&path);
+        let described = works_on(path::usb(&path), || describe(&path));
         let usb = described.usb.or_else(|| path::usb(&path))?;
         let spot = path::spot(&path);
         let mut listed = Listed::new(Place::new(path), usb, spot);

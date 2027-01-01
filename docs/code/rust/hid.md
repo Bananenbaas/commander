@@ -272,6 +272,37 @@ The unsafe code is in `win/` only:
 - No serial number or other text is asked of a device. Windows itself has the serial number in
   some paths and in the name of a device, so they print as `<path>` and `<device>`.
 
+## The last words of the program
+
+A panic in the thread of a device costs only that device. A bad pointer, a full stack or a second panic
+during the first one ends the whole program. `last_words.rs` lets the thread that did it say what it
+was working on, in one line on stderr:
+
+```
+fault c0000005 1532:ff02
+```
+
+- The first number is the exit code of the program, the second one the USB number of the device. The number of a
+  unit isn't in it, as the next program gives other ones. Commander believes the line only when that is the exit
+  code it sees, see [`guest.md`](../guest.md#who-ended-the-program).
+- `works_on` sets it for as long as some work takes: `devices` for the whole thread of a device, and
+  `list.rs` for each path that it describes. The look at the running
+  programs is for all devices, so it is done for nobody (`looks.rs`). Wrap new work for one device in
+  it too, when it runs in another thread.
+- `says_what_it_worked_on` comes first in `main`. For a bad pointer and a full stack it sets the function
+  that Windows calls last, when nothing else handled the fault. The panic hook does it for a second panic. The
+  line goes out with one call to Windows, without a lock and without memory from the heap, as either can be
+  broken by then. It starts with a line end, because another thread can be in the middle of a line.
+- **The line waits for whoever reads stderr.** When that pipe is full and nobody reads it, the program doesn't end
+  until somebody reads it, closes it, or ends the program. Commander always reads it.
+- It also tells Windows to show no error message and to make no report. That is for the tests, which end a program
+  on purpose: one that Commander starts has that setting already.
+- **Nobody is named** for an abort, for memory that Windows refuses, and when Windows itself finds the heap
+  broken. The program ends then without a call to any of its functions.
+- **The wrong one can be named** when the unsafe code here, a driver or Windows writes over the memory of
+  another thread. Then that thread has the fault. In a test that did this on purpose the wrong thread was
+  named in 121 of 200 runs.
+
 ## What Linux needs
 
 On Linux everything answers `NotSupported`. A side for it has to:
@@ -286,6 +317,7 @@ On Linux everything answers `NotSupported`. A side for it has to:
 - run a feature report in a thread of its own, as `hidraw` has no way to cancel it
   and `start` may not wait;
 - wake a waiting read at a stop;
+- say what a thread worked on when the program goes down. `works_on` only does the work there;
 - name the running programs. Until then every port says that it can't know who has
   the device, and sends nothing.
 

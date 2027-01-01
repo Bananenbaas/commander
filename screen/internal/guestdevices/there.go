@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/guest"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
@@ -81,12 +82,19 @@ func (t *there) takes(id string) {
 	t.c.do(take{id})
 }
 
-func (t *there) loses(id string) { t.spots[id] = &spot{isLost: true} }
+func (t *there) loses(id string) {
+	t.spots[id] = &spot{isLost: true}
+	t.c.do(lose{id, device.Refusal{Kind: device.Failed}})
+}
 
 func (t *there) listed(run int) {
 	for _, id := range slices.Sorted(maps.Keys(t.spots)) {
-		if s := t.spots[id]; s.isLost || s.at.Run < run {
+		switch s := t.spots[id]; {
+		case !s.isLost && s.at.Run >= run:
+		case !t.c.isLeftOut(id):
 			t.takes(id)
+		case !s.isLost:
+			t.loses(id)
 		}
 	}
 	maps.DeleteFunc(t.units, func(at guest.Place, _ layout.Unit) bool { return at.Run < run })

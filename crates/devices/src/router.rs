@@ -75,6 +75,7 @@ pub struct Router {
     pub(crate) list_next: Option<Vec<Asked>>,
     pub(crate) listed_at: Option<Instant>,
     pub(crate) last_list: BTreeMap<Spot, Vec<Listed>>,
+    pub(crate) skip: Vec<String>,
     pub(crate) unknown: Vec<UsbId>,
     pub(crate) asked_late: BTreeSet<UsbId>,
     pub(crate) lost: BTreeMap<Spot, (Connection, Instant)>,
@@ -109,6 +110,7 @@ impl Router {
             list_next: None,
             listed_at: None,
             last_list: BTreeMap::new(),
+            skip: Vec::new(),
             unknown: Vec::new(),
             asked_late: BTreeSet::new(),
             lost: BTreeMap::new(),
@@ -309,6 +311,7 @@ impl Router {
         }
         self.makers = makers;
         self.level = hello.log;
+        self.skip.clone_from(&hello.skip);
         self.calls.insert(id, None);
         self.stage = Stage::Starting(id);
         self.todo.push(Do::Claim);

@@ -6,12 +6,15 @@ mod body;
 mod dll;
 mod failure;
 mod file;
+mod last_words;
 mod lighting;
 mod list;
 mod name;
 mod owned;
 mod path;
 mod programs;
+
+pub use last_words::{says_what_it_worked_on, works_on};
 
 #[cfg(test)]
 mod pipe;

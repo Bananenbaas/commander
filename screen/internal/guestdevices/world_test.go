@@ -47,6 +47,7 @@ type world struct {
 	last    int
 	lists   int
 	news    []happened
+	badness
 }
 
 type life int
@@ -67,7 +68,7 @@ type connected struct {
 
 const twin uint16 = 0xff22
 
-var models = map[uint16]guest.Found{keyboard: theKeyboard, twin: theTwin(), mouse: theMouse}
+var models = map[uint16]guest.Found{keyboard: theKeyboard, twin: theTwin(), mouse: theMouse, pad: thePad}
 
 func theTwin() guest.Found {
 	f := theKeyboard
@@ -83,7 +84,7 @@ func newWorld(seed uint64) *world {
 		r: r, c: newCore("devices.exe"), now: at, began: at, trace: func(string, ...any) {},
 		mood:    mood{no: pick(0, 3, 20), trouble: pick(0, 3, 15), stops: pick(0, 0, 1)},
 		plugged: map[uint16]int{}, on: map[string]bool{}, rows: map[string]bool{}, hasFile: pick(0, 1, 1, 1) == 1,
-		units: map[guest.Unit]connected{}, j: newJudge(),
+		units: map[guest.Unit]connected{}, j: newJudge(), badness: newBadness(pick),
 	}
 	return w
 }
@@ -101,6 +102,7 @@ func (w *world) feed(what happened) {
 		w.judgeDeed(d)
 		w.does(d)
 	}
+	w.judgeBlameAfter(what)
 	if _, isTick := what.(tick); isTick && !w.wake.IsZero() && !w.wake.After(w.now) {
 		w.finds("after the timer something is still due")
 	}
@@ -119,7 +121,14 @@ func (w *world) does(d deed) {
 		if w.life == idle {
 			w.starts()
 		}
+	case skip:
+		w.skip = d.numbers
+	case take:
+		delete(w.links, d.id)
+	case lose:
+		delete(w.links, d.id)
 	case again:
+		w.startsAnew()
 		if w.life == waiting || w.life == off {
 			w.starts()
 		}
@@ -133,6 +142,7 @@ func (w *world) does(d deed) {
 		w.ends++
 		w.breaks()
 	case put:
+		w.links[d.unit.ID] = d.at
 		w.rows[d.unit.ID] = true
 		if _, isKnown := w.on[d.unit.ID]; !isKnown {
 			w.on[d.unit.ID] = w.chance(80)
@@ -157,7 +167,7 @@ func (w *world) breaks() {
 	}
 }
 
-func (w *world) dies(cause guest.Cause) {
+func (w *world) dies(cause guest.Cause, who ...blamed) {
 	w.breaks()
 	w.tells(became{guest.Now{Phase: module.Stopping, Cause: cause}})
 	w.why = cause
@@ -166,6 +176,12 @@ func (w *world) dies(cause guest.Cause) {
 	w.retryAt = w.now.Add(time.Second)
 	if w.crashes > 3 || cause == guest.CauseMissing || cause == guest.CauseRefused {
 		w.life, w.crashes = off, 0
+	}
+	if len(who) == 0 {
+		w.nameless++
+	}
+	for _, b := range who {
+		w.tells(b)
 	}
 	w.tells(became{guest.Now{Phase: module.Stopped, Cause: cause, Off: w.life == off}})
 }
@@ -181,11 +197,16 @@ func (w *world) programGoes() bool {
 		default:
 			w.life, w.last = running, 0
 			w.tells(became{guest.Now{Phase: module.Running}})
-			w.makesAList()
+			if !w.listEndsIt() {
+				w.makesAList()
+			}
 		}
 	case running:
 		if w.lists == 0 {
 			return false
+		}
+		if w.listEndsIt() {
+			return true
 		}
 		w.lists--
 		if w.chance(w.mood.no) {
@@ -207,7 +228,7 @@ func (w *world) programGoes() bool {
 
 func (w *world) makesAList() {
 	for _, unit := range slices.Sorted(maps.Keys(w.units)) {
-		if one := w.units[unit]; w.plugged[one.product] != one.plug {
+		if one := w.units[unit]; w.plugged[one.product] != one.plug || slices.Contains(w.skip, numberText(one.product)) {
 			delete(w.units, unit)
 			w.tells(gone{guest.Place{Run: w.run, Unit: unit}})
 		}
@@ -215,7 +236,7 @@ func (w *world) makesAList() {
 	for _, product := range slices.Sorted(maps.Keys(w.plugged)) {
 		one := connected{product, w.plugged[product]}
 		f, isKnown := models[product]
-		if !isKnown || slices.Contains(slices.Collect(maps.Values(w.units)), one) {
+		if !isKnown || slices.Contains(w.skip, numberText(product)) || slices.Contains(slices.Collect(maps.Values(w.units)), one) {
 			continue
 		}
 		w.last++
@@ -275,7 +296,8 @@ func (w *world) endGoes() bool {
 		return true
 	}
 	if w.life != idle {
-		w.life, w.crashes = idle, 0
+		w.life = idle
+		w.startsAnew()
 		w.tells(became{guest.Now{Phase: module.Stopped}})
 	}
 	w.feed(stopEnded{true})
@@ -302,7 +324,7 @@ func (w *world) timePasses() {
 func (w *world) userActs() {
 	switch n := w.r.IntN(100); {
 	case n < 45:
-		products := []uint16{keyboard, twin, mouse, headset}
+		products := []uint16{keyboard, twin, mouse, pad, headset}
 		product := products[w.r.IntN(len(products))]
 		if _, there := w.plugged[product]; there {
 			delete(w.plugged, product)
@@ -335,6 +357,9 @@ func (w *world) userActs() {
 }
 
 func (w *world) moves() {
+	if w.chance(2) {
+		w.somethingBreaksOrHeals()
+	}
 	for range 8 {
 		did := false
 		switch n := w.r.IntN(100); {
@@ -354,8 +379,10 @@ func (w *world) moves() {
 		case n < 92:
 			w.userActs()
 			did = true
+		case n < 95:
+			did = w.deviceGoes()
 		case w.chance(w.mood.trouble) && w.life == running:
-			w.dies(guest.CauseEnded)
+			w.somebodyEndsIt()
 			did = true
 		}
 		if did {
@@ -367,7 +394,7 @@ func (w *world) moves() {
 
 func (w *world) quietly(most time.Duration) {
 	for end := w.now.Add(most); w.now.Before(end); {
-		if w.newsGoes() || w.programGoes() || w.looked() || w.switchGoes() || w.endGoes() {
+		if w.newsGoes() || w.programGoes() || w.looked() || w.switchGoes() || w.endGoes() || w.deviceGoes() {
 			continue
 		}
 		next := end
@@ -393,14 +420,14 @@ func (w *world) plays(moves int) (problem string) {
 			panic(p)
 		}
 	}()
-	for _, id := range []string{keyboardID, mouseID} {
+	for _, id := range []string{keyboardID, mouseID, padID} {
 		if w.chance(30) {
 			w.rows[id], w.on[id] = true, w.chance(70)
 		}
 	}
 	if w.chance(60) {
 		w.plugs++
-		w.plugged[[]uint16{keyboard, twin, mouse, headset}[w.r.IntN(4)]] = w.plugs
+		w.plugged[[]uint16{keyboard, twin, mouse, pad, headset}[w.r.IntN(5)]] = w.plugs
 	}
 	var units []known
 	for _, id := range slices.Sorted(maps.Keys(w.rows)) {

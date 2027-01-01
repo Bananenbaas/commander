@@ -122,6 +122,8 @@ func (p *play) takes(deeds []deed) {
 			text = "device " + string(d.s.State)
 		case tellListed:
 			text = fmt.Sprintf("listed in %d: %v", d.run, d.err)
+		case tellBlamed:
+			text = "blamed " + d.usb
 		}
 		if text != "" {
 			p.did = append(p.did, text)

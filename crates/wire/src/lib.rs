@@ -28,6 +28,6 @@ pub use names::{
     ReasonName, Scope, State, Thread, Why,
 };
 pub use numbers::{Color, Count, Number, Percent, Unit, Use, Within};
-pub use orders::{Hello, Key, Order, Picture, Piece, Stop, Wanted};
+pub use orders::{Changed, Hello, Key, Order, Picture, Piece, Stop, Wanted};
 pub use parts::{Effect, Nothing, Part, PartNow, PartWanted, PictureSize, Zone, ZoneWanted};
 pub use units::Units;

@@ -47,6 +47,7 @@ type program interface {
 	Start()
 	Again()
 	DevicesChanged()
+	Skip(numbers []string)
 	Stop(why guest.Why, wait time.Duration) bool
 	Close() bool
 	Sleep() error
@@ -73,6 +74,7 @@ type Devices struct {
 
 	mu     sync.Mutex
 	waits  []happened
+	ids    map[string]bool
 	rings  chan struct{}
 	files  []chan struct{}
 	timer  <-chan time.Time
@@ -93,7 +95,7 @@ func New(o Options) *Devices {
 }
 
 func newDevices(o Options, makes func(guest.Options) program) *Devices {
-	d := &Devices{o: o, rings: make(chan struct{}, 1), over: make(chan struct{}), looked: make(chan struct{}), noTick: func() {}}
+	d := &Devices{o: o, ids: map[string]bool{}, rings: make(chan struct{}, 1), over: make(chan struct{}), looked: make(chan struct{}), noTick: func() {}}
 	path, sum, ok := o.Program()
 	if !ok {
 		return d
@@ -104,6 +106,7 @@ func newDevices(o Options, makes func(guest.Options) program) *Devices {
 		Path: path, Args: o.Args, SHA256: sum, Version: o.Version, Families: families(), Logf: o.Logf,
 		Changed: func(n guest.Now) { d.add(became{n}) },
 		Listed:  func(run int, err error) { d.add(listed{run, err}) },
+		Blamed:  func(usb string) { d.add(blamed{usb}) },
 		Event:   d.event,
 	})
 	return d
@@ -124,7 +127,15 @@ func (d *Devices) Begin() {
 	}
 }
 
-func (d *Devices) Switched() { d.add(switched{}) }
+func (d *Devices) Switched() {
+	d.addNow(func() happened {
+		on := map[string]bool{}
+		for id := range d.ids {
+			on[id] = d.o.Registry.On(module.ID(id))
+		}
+		return switched{on}
+	})
+}
 
 func (d *Devices) PluggedChanged() { d.add(pluggedChanged{}) }
 

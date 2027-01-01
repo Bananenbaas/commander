@@ -67,6 +67,9 @@ type judge struct {
 	lists    int
 	untold   int
 	expects  *Press
+	faults   map[uint32]string
+	skips    map[Count][]string
+	exit     uint32
 	mustLet  Unit
 	letAll   bool
 }
@@ -103,7 +106,7 @@ type judgedUse struct {
 }
 
 func newJudge() judge {
-	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]time.Duration{}, bound: map[*Instance]*judgedUse{}, savedTo: map[Count]Use{}, lost: map[Unit]judgedLost{}, releases: map[Count]Use{}, released: map[Use]bool{}, told: map[Use]bool{}}
+	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]time.Duration{}, bound: map[*Instance]*judgedUse{}, savedTo: map[Count]Use{}, lost: map[Unit]judgedLost{}, releases: map[Count]Use{}, released: map[Use]bool{}, told: map[Use]bool{}, faults: map[uint32]string{}, skips: map[Count][]string{}}
 }
 
 func (j *judge) newRun() {
@@ -256,6 +259,24 @@ func (w *world) judgeBefore(what happened) {
 		if e.err != nil {
 			w.judgeBroken()
 		}
+	case errorLine:
+		var code uint32
+		var name string
+		if n, _ := fmt.Sscanf(e.text, "fault %x %s", &code, &name); n == 2 {
+			j.faults[code] = name
+		}
+	case processEnded:
+		if code, isCode := e.exit.(exited); isCode {
+			j.exit = uint32(code)
+		}
+	case listAsked:
+		if w.c.run != nil {
+			j.skips[w.c.run.line.last+1] = w.skip
+		}
+	case skipAsked:
+		w.skip = e.numbers
+	case againAsked:
+		w.failures = nil
 	case stopAsked:
 		if w.life != module.Stopped && w.proc != nil && !j.stopped {
 			j.stopped, j.stopAt = true, w.awake()
@@ -481,6 +502,8 @@ func (w *world) judgeDeed(d deed) {
 		w.judgeTold(d.e)
 	case tellListed:
 		w.judgeListed(d)
+	case tellBlamed:
+		w.judgeBlamed(d)
 	}
 }
 
@@ -556,6 +579,10 @@ func (w *world) judgeWrite(d writeLine) {
 		r.id = m.id
 	}
 	switch m.name {
+	case "hello":
+		w.judgeSkip(m.name, m.args.(Hello).Skip, w.skip)
+	case "devices_changed":
+		w.judgeSkip(m.name, m.args.(Changed).Skip, j.skips[m.id])
 	case "use":
 		if r := w.asks[a.who]; r != nil && r.what.(useAsked).at.Run != int(w.runs) {
 			w.finds("a use of an earlier program is written")
@@ -615,8 +642,46 @@ func (w *world) judgeAsking() {
 	}
 }
 
+func (w *world) judgeBlamed(d tellBlamed) {
+	if w.blamed != "" || d.usb == "" {
+		w.finds("blamed twice, or nobody is: %+v", d)
+	}
+	w.blamed = d.usb
+}
+
+func (w *world) judgeEnd(n Now) {
+	want := ""
+	if n.Cause == CauseEnded && !w.j.stopped {
+		want = w.j.faults[w.j.exit]
+	}
+	if w.blamed != want {
+		w.finds("the program ended with %x after %v, and %q is blamed, want %q", w.j.exit, w.j.faults, w.blamed, want)
+	}
+	w.blamed = ""
+	if n.Cause == "" || n.Cause.nothingRan() {
+		w.failures = nil
+		return
+	}
+	w.failures = append(slices.DeleteFunc(w.failures, func(at time.Time) bool { return w.now.Sub(at) >= 10*time.Minute }), w.now)
+	if n.Off != (len(w.failures) > 3) {
+		w.finds("off: %v, after %d ends since somebody asked for another try", n.Off, len(w.failures))
+	}
+	if n.Off {
+		w.failures = nil
+	}
+}
+
+func (w *world) judgeSkip(name callName, skip, want []string) {
+	if !slices.Equal(skip, want) {
+		w.finds("%s skips %q, and it was asked to skip %q", name, skip, want)
+	}
+}
+
 func (w *world) judgeNow(n Now) {
 	j := &w.j
+	if n.Phase == module.Stopped {
+		w.judgeEnd(n)
+	}
 	if n.Cause == CauseHung && n.Phase == module.Stopping {
 		if silent := w.now.Sub(later(j.heardAt, w.sleptAt)); silent < silentMost {
 			w.finds("hung after %v", silent)

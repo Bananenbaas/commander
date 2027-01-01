@@ -8,6 +8,7 @@ device by name. `makers.go` has the USB vendors and the names of the families.
 - `core.go`, `there.go`: the core. It has all the state and all the rules, and no goroutine, lock, clock,
   or pipe. `step` takes one thing that happened, with the time, and gives back what to do,
   in order. `happened.go` lists both.
+- `blame.go`: a part of that core, for a device that ends the program, see [below](#a-device-that-ends-the-program).
 - `hear.go`: one status of the program to one `unit.Status`. `take.go`: a found device to a
   `layout.Unit`, and lighting to settings.
 
@@ -22,7 +23,8 @@ there is no look, process, or request.
 
 - **One goroutine owns the core**, and it alone calls `unit.Devices` and starts the program. What happens
   comes in through a list, and adding to it never waits. It can be called from anywhere, also from
-  `Registry.OnSwitch`, which runs on that goroutine during `Registry.Add`.
+  `Registry.OnSwitch`, which runs on that goroutine during `Registry.Add`. What is on is read at the moment of that call, or a
+  device that is turned off and on while the goroutine is busy would pass for one that nobody touched.
 - None of what it does waits for the program. It can take the time of one small file, in `Remember`.
 - **A look at USB and an end run on goroutines of their own.** They only report back.
 - **`Stop` and `Pause` don't wait for that goroutine**, which can be busy with a slow disk. They bar the start first
@@ -71,6 +73,34 @@ and again from the look that sees it gone.
 - While the program doesn't run, it can't say that a device goes. So each look at USB takes the ones that aren't
   plugged in anymore, and their pages say "not connected".
 
+## A device that ends the program
+
+All devices of other makers are in one program, so one that ends it takes the others down. [`guest`](guest.md#who-ended-the-program)
+says which one it was, by its USB number.
+
+- **A device that was named at two ends isn't used anymore**, and the others go on. It doesn't matter how far apart those are.
+  So a bad device costs two ends, and two bad ones cost four. The log has one line, such as
+  `1532:ff02 razer-keyboard is left out: the program ended twice while it worked on it`. The page says what it says for every
+  device that can't be used.
+- `Skip` tells the program the numbers, so it doesn't list those devices either: a device can end it there too. So all devices
+  with that number are left out. The same device under another number, such as a mouse with its cable and with its receiver, is
+  still used there. When the news of the second end waits for a slow disk, the next program can make its first list before it is
+  told. Then the device is used until the next list, and can end the program once more.
+- **It is tried again** when a look at USB doesn't see it anymore or sees it as new, when it is turned on in Settings, when the
+  file of the program was fetched, and when Commander starts. Then it needs two ends again. Nothing is saved.
+- **A look tries the same number again only once in 10 minutes.** A device can drop off USB by itself when it ends the program.
+  That looks as if it was unplugged, and without this it would take all the others down without end. So it costs four ends, and
+  then it stays left out. A device that is left out again and unplugged within those 10 minutes stays left out too, until it is
+  turned off and on or plugged in again later.
+- When one is left out, `Again` starts the count of the ends anew for the others. An end without a name, and the first one of a
+  device, count in `guest` as always. So four devices that each end it once in 10 minutes still put it off.
+- An end that comes in during a pause counts for nobody.
+
+**What it can't do.** A device that is remembered and ends the program at the first list, before it was ever found in this run of
+Commander, isn't known by its number. Then only the log says so, and its page says "not connected". When it is turned off and
+on in Settings, every device of its maker that was left out is tried again, because it can be each of them.
+And when a healthy device is named, because something else wrote over its memory, that one is left out after two times.
+
 ## What a state is for the window
 
 `hear_test.go` has the table, and fails when `crates/wire/cases/kinds.json` gets a word without a row.
@@ -84,7 +114,8 @@ and again from the look that sees it gone.
 ## The search
 
 `TestNoOrderOfWhatHappensBreaksARule` lets a pretend program, a pretend USB, and a user do things in a random
-order, a million steps, against the rules in `judge_test.go`. The judge takes nothing from the core. Change
+order, a million steps, against the rules in `judge_test.go` and `judge_blame_test.go`. Devices break and heal in it, and then
+end the program when they are used or listed. The judge takes nothing from the core. Change
 both when a rule changes. The test names the seed when it fails:
 
 ```sh

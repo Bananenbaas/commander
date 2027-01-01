@@ -53,6 +53,9 @@ type world struct {
 	asked     int
 	given     []given
 	usedUnit  Unit
+	skip      []string
+	blamed    string
+	failures  []time.Time
 }
 
 type worldProc struct {
@@ -64,6 +67,8 @@ type worldProc struct {
 	closing, inputGone     bool
 	killed                 bool
 	stuckUntil             time.Time
+	exit                   error
+	lastLine               string
 }
 
 type request struct {
@@ -179,7 +184,7 @@ func (w *world) kills() {
 	if !p.alive || p.killed {
 		return
 	}
-	p.killed = true
+	p.killed, p.exit = true, exited(1)
 	w.cuts("the program is ended", w.rust.writes)
 	if w.chance(w.mood.stuck) {
 		p.stuckUntil = w.now.Add(w.upTo(3 * time.Hour))
@@ -331,12 +336,16 @@ func (w *world) endsGo(of inRun) bool {
 	case n == 0 && !p.outEnded:
 		p.outEnded = true
 		w.feed(outputEnded{of, errEnded})
+	case n == 1 && p.lastLine != "":
+		line := p.lastLine
+		p.lastLine = ""
+		w.feed(errorLine{of, line})
 	case n == 1 && !p.errsEnded:
 		p.errsEnded = true
 		w.feed(errorsEnded{of})
 	case n == 2 && p.watched && !p.told:
 		p.told = true
-		w.feed(processEnded{of, nil})
+		w.feed(processEnded{of, p.exit})
 	default:
 		return false
 	}
@@ -448,6 +457,10 @@ func (w *world) callerActs() bool {
 	case n < 87:
 		w.j.lists++
 		w.feed(listAsked{})
+	case n == 87:
+		w.feed(skipAsked{[][]string{nil, {"1532:ff02"}, {"1532:ff01", "1532:ff02"}}[w.r.IntN(3)]})
+	case n == 88 && w.chance(20):
+		w.feed(againAsked{})
 	case n < 90:
 		of = given{}
 		return call("sleep", Nothing{}, 1500*time.Millisecond)
@@ -492,7 +505,11 @@ func (w *world) trouble() bool {
 		return false
 	}
 	of, old := inRun{w.runs}, inRun{w.runs - 1}
-	switch w.r.IntN(13) {
+	switch w.r.IntN(15) {
+	case 13:
+		w.goesDown()
+	case 14:
+		w.feed(errorLine{of, w.faultLine(w.someFault())})
 	case 12:
 		w.feed([]happened{
 			outputEnded{old, errEnded}, errorsEnded{old}, lineWritten{old, errEnded}, processEnded{old, nil}, processFreed{old},
@@ -527,6 +544,27 @@ func (w *world) trouble() bool {
 		w.feed(errorLine{of, "a panic"})
 	}
 	return true
+}
+
+func (w *world) someFault() exited {
+	return []exited{badPointer, fullStack, secondPanic}[w.r.IntN(3)]
+}
+
+func (w *world) faultLine(code exited) string {
+	return fmt.Sprintf("fault %08x %s", uint32(code), []string{"1532:ff01", "1532:ff02"}[w.r.IntN(2)])
+}
+
+func (w *world) goesDown() {
+	p, m := w.proc, w.rust
+	if !p.alive || p.killed {
+		return
+	}
+	code := w.someFault()
+	p.alive, p.exit = false, code
+	m.lines = m.lines[:w.r.IntN(len(m.lines)+1)]
+	if w.chance(70) {
+		p.lastLine = w.faultLine(code)
+	}
 }
 
 func (w *world) moves() {

@@ -135,6 +135,10 @@ cases, so a change to a message starts there.
   of it. Only those of a device that takes more than 1 s to be listed can come later than the answer.
   Lists are made at least 250 ms apart. A device that was lost while it is still on
   the list is found again after 2 s.
+- **`skip`** in `hello` and `devices_changed` has the USB numbers that may not be listed, such as `1532:ff02`.
+  It is only there when there are some. Each one takes the place of the one before, so a
+  `devices_changed` without it lists everything again. The list after a wake keeps to the last one. A device that was
+  found under such a number is `gone`.
 - `picture`, `down`, `read` and `blob` get `not_allowed` for a device that has no use for
   them. No device has one yet.
 - `blob`, `keep` and `picture` carry at most 32 KiB, in standard base64 with its

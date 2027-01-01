@@ -3,6 +3,7 @@
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::border::Failure;
+use crate::works_on;
 
 pub(crate) type Seen = Result<Arc<[String]>, Failure>;
 
@@ -61,7 +62,7 @@ impl Looks {
             seen: None,
         };
         drop(state);
-        let seen: Seen = (self.look)().map(Into::into);
+        let seen: Seen = works_on(None, || (self.look)()).map(Into::into);
         one.seen = Some(seen.clone());
         seen
     }

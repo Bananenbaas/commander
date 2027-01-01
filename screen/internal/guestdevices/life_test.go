@@ -14,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/guest"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
@@ -100,6 +101,9 @@ func (l *living) tellsOneDevice() {
 	}
 	u := l.p.uses[l.r.IntN(len(l.p.uses))]
 	id := l.p.units[u.at.Unit].Key
+	if id == l.p.bad {
+		return
+	}
 	states := []guest.Status{
 		says("held", "maker_software"), says("held", "windows_lighting"), says("silent", ""), says("refused", "two_alike"),
 		says("refused", ""), says("opening", ""), says("failed", ""),
@@ -114,7 +118,7 @@ func (l *living) settlesDevices() {
 	defer l.p.mu.Unlock()
 	for _, u := range l.p.uses {
 		u.isStuck = false
-		if u.last.State == guest.StateReady {
+		if u.last.State == guest.StateReady || l.p.units[u.at.Unit].Key == l.p.bad {
 			continue
 		}
 		first, set := l.p.firsts[l.p.units[u.at.Unit].Key]
@@ -236,6 +240,13 @@ func (l *living) isQuiet() {
 	for id, f := range map[string]guest.Found{keyboardID: theKeyboard, mouseID: theMouse, readerID: theReader} {
 		_, plugged := l.p.plugged[f.Name]
 		used := plugged && l.reg.On(module.ID(id))
+		if used && (l.p.bad == id || l.p.bad == f.USB) {
+			wasFound := l.logged("("+id+", ") > 0
+			if st := l.status(id); wasFound != (st.Refusal.Kind == device.Failed) {
+				l.wrong("in the end %s ends the program, and its page says %+v", id, st)
+			}
+			continue
+		}
 		if st := l.status(id); st.Ready() != used {
 			l.wrong("in the end %s is plugged in: %v, on: %v, and its page says %+v", id, plugged, l.reg.On(module.ID(id)), st)
 		}
@@ -270,6 +281,9 @@ func liveOnce(t *testing.T, seed uint64) (bad []string, did []string) {
 			if l.chance(50) {
 				l.remembers(f)
 			}
+		}
+		if l.chance(40) {
+			l.p.bad = []string{keyboardID, mouseID, readerID, keyboardUSB}[l.r.IntN(4)]
 		}
 		l.within("the start", 0, func() {
 			l.reg.Start(context.Background(), l.host)

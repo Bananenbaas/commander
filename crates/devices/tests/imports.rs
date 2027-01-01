@@ -132,6 +132,7 @@ fn the_list_of_a_real_program_can_be_read() {
     let imports = of_the_program();
     for (library, function) in [
         ("kernel32.dll", "GetStdHandle"),
+        ("kernel32.dll", "SetErrorMode"),
         ("ntdll.dll", "NtWriteFile"),
     ] {
         let import = Import {

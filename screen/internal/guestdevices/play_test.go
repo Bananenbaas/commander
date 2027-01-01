@@ -18,6 +18,7 @@ import (
 const (
 	keyboard uint16 = 0xff02
 	mouse    uint16 = 0xff01
+	pad      uint16 = 0xff04
 	reader   uint16 = 0xff03
 	headset  uint16 = 0x0510
 )
@@ -47,6 +48,8 @@ func text(d deed) string {
 		return "start"
 	case again:
 		return "again"
+	case skip:
+		return fmt.Sprintf("skip %q", d.numbers)
 	case list:
 		return "list"
 	case end:
@@ -164,11 +167,13 @@ func (p *play) noted(part string) int { return strings.Count(strings.Join(p.note
 var (
 	theKeyboard = toy("keyboard", "keyboard", lighting("keys"))
 	theMouse    = toy("mouse", "mouse", lighting("logo", "wheel"))
+	thePad      = toy("pad", "keyboard", lighting("keys"))
 )
 
 const (
 	keyboardID = "razer-keyboard"
 	mouseID    = "razer-mouse"
+	padID      = "razer-pad"
 )
 
 func inPlay(t *testing.T) *play {

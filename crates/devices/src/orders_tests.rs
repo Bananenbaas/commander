@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use wire::{Code, Hello, Level, Nothing, Order, State, Unit, Use, Wanted};
+use wire::{Changed, Code, Hello, Level, Nothing, Order, State, Unit, Use, Wanted};
 
 use crate::job::Done;
 use crate::maker::{Halt, Until, Values, What};
@@ -20,6 +20,7 @@ impl Told {
             protocol: 1,
             log: Level::Error,
             families: vec!["pad".into()],
+            skip: Vec::new(),
         };
         search.calls(Order::Hello(hello), None).unwrap();
         search.goes_well(1).unwrap();
@@ -116,7 +117,7 @@ fn a_write_that_was_begun_keeps_its_call_and_its_device_when_it_is_unplugged() {
     told.works_until(|hand| hand.doing.is_some());
     told.0.pc.things[1].plugs(0, false);
     told.0
-        .calls(Order::DevicesChanged(Nothing {}), None)
+        .calls(Order::DevicesChanged(Changed::default()), None)
         .unwrap();
     for _ in 0..3 {
         told.0.lists().unwrap();
@@ -206,7 +207,7 @@ fn plugged_in_again(told: &mut Told) -> Unit {
 
 fn lists(told: &mut Told) {
     told.0.passes(250).unwrap();
-    let changed = Order::DevicesChanged(Nothing {});
+    let changed = Order::DevicesChanged(Changed::default());
     told.0.calls(changed, None).unwrap();
     for _ in 0..2 {
         told.0.lists().unwrap();

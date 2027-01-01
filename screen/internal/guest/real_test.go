@@ -280,14 +280,16 @@ type pretending struct {
 	p      *Program
 	in     io.Writer
 	events chan Event
+	blamed chan string
 }
 
 func pretend(t *testing.T, names ...string) *pretending {
 	t.Helper()
 	o := pretendProgram(t)
 	o.Args = names
-	w := &pretending{T: t, events: make(chan Event, 1000)}
+	w := &pretending{T: t, events: make(chan Event, 1000), blamed: make(chan string, 10)}
 	o.Event = func(e Event) { w.events <- e }
+	o.Blamed = func(usb string) { w.blamed <- usb }
 	o.start = func(c child.Options) (*process, error) {
 		proc, err := startChild(c)
 		if err == nil {

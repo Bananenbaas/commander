@@ -4,8 +4,10 @@
 
 use std::env;
 use std::fs;
-use std::io::{Read, Write};
+use std::hint::black_box;
+use std::io::{self, Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
+use std::panic::catch_unwind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::ptr;
@@ -13,21 +15,28 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{ERROR_BAD_EXE_FORMAT, HMODULE};
+use model::UsbId;
+use windows_sys::Win32::Foundation::{
+    ERROR_BAD_EXE_FORMAT, HMODULE, STATUS_ACCESS_VIOLATION, STATUS_STACK_BUFFER_OVERRUN,
+    STATUS_STACK_OVERFLOW,
+};
 use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_OUTBOUND;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleFileNameW, LoadLibraryExW};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessHandleCount};
 
 use super::dll;
 use super::file::File;
+use super::list;
 use super::owned::{last_error, wide};
 use super::pipe::{Pipe, one_way, pipe, random};
 use crate::border::{Course, Ended, Failure, Handle, Line, Reports, Transfer, Waited};
-use crate::{Kind, Pace, Packet, SendError, Stop};
+use crate::looks::Looks;
+use crate::{Kind, Pace, Packet, SendError, Stop, says_what_it_worked_on, works_on};
 
 const SHORT: Duration = Duration::from_millis(60);
 const LONG: Duration = Duration::from_secs(20);
 const ROOM: u32 = 4096;
+const HOW: &str = "COMMANDER_TEST_GOES_DOWN";
 
 fn line(pipe: &Pipe, within: Duration, stop: &Stop) -> Line {
     let reports = Reports {
@@ -346,4 +355,114 @@ fn by_itself(program: &Path, test: &str) {
     let said = String::from_utf8_lossy(&done.stdout);
     assert!(done.status.success(), "{said}");
     assert!(said.contains("1 passed"), "{said}");
+}
+
+#[test]
+fn a_thread_that_ends_the_program_says_what_it_worked_on() {
+    for (how, code, on) in [
+        ("reads", STATUS_ACCESS_VIOLATION, "1532:ff03"),
+        ("writes", STATUS_ACCESS_VIOLATION, "1532:ff03"),
+        ("overflows", STATUS_STACK_OVERFLOW, "1532:ff03"),
+        ("panics twice", STATUS_STACK_BUFFER_OVERRUN, "1532:ff03"),
+        ("lists", STATUS_ACCESS_VIOLATION, "1532:0287"),
+    ] {
+        let (ended, mut said) = goes_down(how);
+        said.dedup();
+        let expected = format!("fault {code:08x} {on}");
+        assert_eq!((ended, said), (Some(code), vec![expected]), "{how}");
+    }
+}
+
+#[test]
+fn nobody_is_named_for_what_has_no_owner_or_ends_nothing() {
+    let nobody = Vec::<String>::new();
+    for how in ["reads for nobody", "names the programs"] {
+        let ended = goes_down(how);
+        let expected = (Some(STATUS_ACCESS_VIOLATION), nobody.clone());
+        assert_eq!(ended, expected, "{how}");
+    }
+    for how in ["panics once", "panics once in each of two works"] {
+        assert_eq!(goes_down(how), (Some(0), nobody.clone()), "{how}");
+    }
+}
+
+fn goes_down(how: &str) -> (Option<i32>, Vec<String>) {
+    let name = "win::tests::one_of_the_threads_goes_down";
+    let mut program = Command::new(env::current_exe().unwrap());
+    let program = program.args(["--ignored", "--exact", "--nocapture", name]);
+    let done = program.env(HOW, how).output().unwrap();
+    let said = String::from_utf8_lossy(&done.stderr);
+    let faults = said.lines().filter(|line| line.starts_with("fault "));
+    (done.status.code(), faults.map(Into::into).collect())
+}
+
+#[test]
+#[ignore = "another test starts it in a process of its own"]
+fn one_of_the_threads_goes_down() {
+    says_what_it_worked_on();
+    for other in [razer(0xff01), razer(0xff02), None] {
+        thread::spawn(move || {
+            works_on(other, || {
+                loop {
+                    let _ = io::stderr().write_all(b"half a line");
+                    black_box(vec![0_u8; 4096]);
+                }
+            });
+        });
+    }
+    let how = env::var(HOW).unwrap();
+    let one = move || match how.as_str() {
+        "reads" => works_on(razer(0xff03), || {
+            works_on(razer(0xff01), || ());
+            reads::<u8>();
+        }),
+        "writes" => works_on(razer(0xff03), || {
+            // SAFETY: this is wrong on purpose, and ends this process.
+            unsafe { ptr::without_provenance_mut::<u8>(8).write_volatile(1) };
+        }),
+        "overflows" => works_on(razer(0xff03), || assert_ne!(deeper(0), 1)),
+        "panics twice" => works_on(razer(0xff03), || {
+            let _again = Again;
+            panic!("a first one");
+        }),
+        "lists" => works_on(razer(0xff03), || {
+            let path = r"\\?\hid#vid_1532&pid_0287&mi_03#7".into();
+            list::listed(vec![path], |_| true, |_| reads());
+        }),
+        "reads for nobody" => works_on(None, || drop(reads::<Vec<u8>>())),
+        "names the programs" => works_on(razer(0xff03), || {
+            assert!(Looks::programs(&Looks::new(reads)).is_err());
+        }),
+        "panics once" => works_on(razer(0xff03), || panic!("only one")),
+        _ => {
+            let one = || works_on(razer(0xff03), || panic!("one of each"));
+            assert!(catch_unwind(one).is_err());
+            one();
+        }
+    };
+    assert!(thread::spawn(one).join().is_err());
+}
+
+fn reads<T>() -> T {
+    // SAFETY: this is wrong on purpose, and ends this process.
+    unsafe { ptr::without_provenance::<T>(4096).read_volatile() }
+}
+
+fn razer(product: u16) -> Option<UsbId> {
+    let vendor = 0x1532;
+    Some(UsbId { vendor, product })
+}
+
+struct Again;
+
+impl Drop for Again {
+    fn drop(&mut self) {
+        panic!("a second one");
+    }
+}
+
+#[allow(unconditional_recursion)]
+fn deeper(n: u8) -> u8 {
+    let room = black_box([n; 500]);
+    deeper(n ^ 1) ^ room[0]
 }

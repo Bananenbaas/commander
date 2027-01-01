@@ -19,6 +19,7 @@ const (
 	changeAgain = 3 * time.Second
 	lookAgain   = time.Minute
 	lookWait    = 10 * time.Second
+	lookForgets = 10 * time.Minute
 	listWait    = 5 * time.Second
 	idleWait    = time.Minute
 )
@@ -52,6 +53,10 @@ type core struct {
 	devices map[string]*owned
 	there   there
 
+	endings   map[usb]int
+	forgiven  map[usb]time.Time
+	isLighter bool
+
 	plugged   map[usb]bool
 	cantLook  bool
 	looking   bool
@@ -71,7 +76,7 @@ type core struct {
 }
 
 func newCore(file string) *core {
-	c := &core{file: file, devices: map[string]*owned{}, plugged: map[usb]bool{}, log: rarely{}}
+	c := &core{file: file, devices: map[string]*owned{}, plugged: map[usb]bool{}, endings: map[usb]int{}, forgiven: map[usb]time.Time{}, log: rarely{}}
 	c.there = newThere(c)
 	return c
 }
@@ -141,8 +146,11 @@ func (c *core) handle(what happened) {
 		c.there.gone(w.at)
 	case listed:
 		c.isListed(w)
+	case blamed:
+		c.blames(w.usb)
 	case fileThere:
 		c.awaited = true
+		c.forgives(func(usb) bool { return true })
 		c.misses("")
 		c.triesAgain()
 		if c.running {
@@ -232,7 +240,17 @@ func (c *core) sees(w plugged) {
 			c.plugged[n] = before[n]
 		}
 	}
-	c.cantLook = w.err != nil
+	if c.cantLook = w.err != nil; !c.cantLook {
+		c.forgives(func(n usb) bool {
+			_, was := before[n]
+			_, isThere := c.plugged[n]
+			if was && isThere || c.now.Sub(c.forgiven[n]) < lookForgets {
+				return false
+			}
+			c.forgiven[n] = c.now
+			return true
+		})
+	}
 	for n := range c.plugged {
 		if _, was := before[n]; !was {
 			c.triesAgain()
@@ -252,7 +270,12 @@ func (c *core) switches(on map[string]bool) {
 		if d == nil {
 			continue
 		}
-		turnedOn = turnedOn || d.isKnown && isOn && !d.on
+		if d.isKnown && isOn && !d.on {
+			turnedOn = true
+			c.forgives(func(n usb) bool {
+				return slices.Contains(d.numbers, n) || len(d.numbers) == 0 && madeBy(id, device.Plugged{Vendor: n.vendor})
+			})
+		}
 		d.on, d.isKnown = isOn, true
 	}
 	if turnedOn {
@@ -270,6 +293,12 @@ func (c *core) triesAgain() {
 func (c *core) becomes(n guest.Now) {
 	if !c.asked {
 		return
+	}
+	if c.isLighter && n.Phase == module.Stopped {
+		if c.isLighter = false; !n.Off || c.needs() != "" {
+			n.Off = false
+			c.do(again{})
+		}
 	}
 	wasRunning := c.running
 	c.running, c.off = n.Phase == module.Running, n.Off
@@ -302,7 +331,6 @@ func (c *core) losesAll() {
 	for _, id := range slices.Sorted(maps.Keys(c.devices)) {
 		if c.isThere(id) {
 			c.there.loses(id)
-			c.do(lose{id, device.Refusal{Kind: device.Failed}})
 		}
 	}
 }
@@ -382,7 +410,7 @@ func (c *core) hasEnded(ok bool) {
 
 func (c *core) ends() {
 	c.asked, c.ending, c.running, c.idleAt, c.listAt = false, true, false, time.Time{}, time.Time{}
-	c.listNext = false
+	c.listNext, c.isLighter = false, false
 	c.do(end{})
 	c.there.takesAll()
 }
@@ -436,6 +464,9 @@ func (c *core) settles() {
 	}
 	if !wants || c.off {
 		c.isAwaited()
+	}
+	if c.running {
+		c.losesLeftOut()
 	}
 }
 

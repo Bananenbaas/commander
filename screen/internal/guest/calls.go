@@ -133,7 +133,7 @@ func (c *core) calls(w callAsked) {
 func (c *core) lists() {
 	err := error(errEnded)
 	if c.run != nil && c.run.talks() {
-		if _, err = c.ask(ask{name: "devices_changed", args: Nothing{}}); err == nil {
+		if _, err = c.ask(ask{name: "devices_changed", args: Changed{c.skip}}); err == nil {
 			return
 		}
 	} else {

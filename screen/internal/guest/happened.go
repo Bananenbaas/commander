@@ -40,6 +40,7 @@ type (
 		to  *Instance
 	}
 	listAsked  struct{}
+	skipAsked  struct{ numbers []string }
 	letGoAsked struct {
 		who  caller
 		of   Use
@@ -137,6 +138,7 @@ type (
 		run int
 		err error
 	}
+	tellBlamed struct{ usb string }
 	tellNow    struct{ now Now }
 	tellStatus struct {
 		unit Unit

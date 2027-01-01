@@ -3,6 +3,9 @@
 {"case":"half a message","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000"],"code":"bad_args"}
 {"case":"more after the message","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000,\"args\":{}} {}"],"code":"bad_args"}
 {"case":"letters that are not UTF-8","from":"go","text":["{\"id\":1,\"call\":\"pi",{"hex":"fffe"},"ng\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"null for the devices to leave out","from":"go","text":["{\"id\":1,\"call\":\"devices_changed\",\"within\":1000,\"args\":{\"skip\":null}}"],"code":"bad_args","id":1}
+{"case":"a number for a device to leave out","from":"go","text":["{\"id\":1,\"call\":\"hello\",\"within\":1000,\"args\":{\"protocol\":1,\"log\":\"info\",\"families\":[],\"skip\":[1532]}}"],"code":"bad_args","id":1}
+{"case":"devices to leave out in a wake","from":"go","text":["{\"id\":1,\"call\":\"wake\",\"within\":1000,\"args\":{\"skip\":[\"1532:ff02\"]}}"],"code":"bad_args","id":1}
 {"case":"half a letter in an escape","from":"go","text":["{\"id\":1,\"call\":\"hello\",\"within\":1000,\"args\":{\"protocol\":1,\"log\":\"info\",\"families\":[\"\\ud800\"]}}"],"code":"bad_args","id":1}
 {"case":"a list and not an object","from":"go","text":["[1,\"ping\"]"],"code":"bad_args"}
 {"case":"nothing in it","from":"go","text":["{}"],"code":"bad_args"}

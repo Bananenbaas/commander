@@ -180,7 +180,7 @@ func (s *shell) does(d deed) {
 	case tellNow:
 		s.p.now.Store(&d.now)
 		s.addNews(d)
-	case tellEvent, tellListed, note:
+	case tellEvent, tellListed, tellBlamed, note:
 		s.addNews(d)
 	case tellStatus:
 		d.to.status.Store(&d.s)
@@ -217,6 +217,8 @@ func (s *shell) tellsNews(from <-chan deed) {
 			s.o.Event(d.e)
 		case tellListed:
 			s.o.Listed(d.run, d.err)
+		case tellBlamed:
+			s.o.Blamed(d.usb)
 		case tellNow:
 			s.o.Changed(d.now)
 		case note:

@@ -12,12 +12,14 @@ import (
 
 const endWait = 10 * time.Second
 
-func (d *Devices) add(what happened) {
+func (d *Devices) add(what happened) { d.addNow(func() happened { return what }) }
+
+func (d *Devices) addNow(what func() happened) {
 	if d.p == nil {
 		return
 	}
 	d.mu.Lock()
-	d.waits = append(d.waits, what)
+	d.waits = append(d.waits, what())
 	d.mu.Unlock()
 	select {
 	case d.rings <- struct{}{}:
@@ -88,18 +90,18 @@ func (d *Devices) begins() {
 	b := begun{}
 	for _, u := range units {
 		b.units = append(b.units, known{u.ID, d.o.Registry.On(module.ID(u.ID))})
+		d.knows(u.ID)
 	}
 	d.takes(b)
 }
 
+func (d *Devices) knows(id string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.ids[id] = true
+}
+
 func (d *Devices) takes(what happened) {
-	if _, ok := what.(switched); ok {
-		on := map[string]bool{}
-		for id := range d.c.devices {
-			on[id] = d.o.Registry.On(module.ID(id))
-		}
-		what = switched{on}
-	}
 	deeds := d.c.step(time.Now(), what)
 	d.needs.Store(d.c.reason != "")
 	for _, deed := range deeds {
@@ -124,6 +126,8 @@ func (d *Devices) does(what deed) {
 		d.starts(d.p.Start)
 	case again:
 		d.starts(func() { d.p.Start(); d.p.Again() })
+	case skip:
+		d.p.Skip(w.numbers)
 	case list:
 		d.p.DevicesChanged()
 	case end:
@@ -133,6 +137,7 @@ func (d *Devices) does(what deed) {
 		if err := d.units.Found(w.unit, l); err != nil {
 			d.o.Logf("devices: %s: not added: %v", w.unit.ID, err)
 		}
+		d.knows(w.unit.ID)
 		d.Switched()
 	case take:
 		d.units.Gone(w.id)

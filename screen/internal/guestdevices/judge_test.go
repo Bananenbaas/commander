@@ -34,12 +34,13 @@ type judge struct {
 	running, cantLook      bool
 	known                  map[string]map[string]bool
 	lost                   map[string]bool
+	blame                  judgedBlame
 }
 
 func newJudge() judge {
 	return judge{
 		numbers: map[uint16]bool{}, on: map[string]bool{}, places: map[guest.Place]string{}, links: map[string]guest.Place{},
-		known: map[string]map[string]bool{}, lost: map[string]bool{},
+		known: map[string]map[string]bool{}, lost: map[string]bool{}, blame: newJudgedBlame(),
 	}
 }
 
@@ -83,6 +84,7 @@ func (w *world) judgeBefore(what happened) {
 		j.wantedAt = w.now
 	}
 	j.mayTryAgain = false
+	w.judgeBlameBefore(what)
 	switch e := what.(type) {
 	case begun:
 		j.begun = true
@@ -181,14 +183,16 @@ func (w *world) judgeDeed(d deed) {
 		w.judgeStart()
 		j.asked, j.off = true, false
 	case again:
-		if !j.mayTryAgain || !j.off || !j.asked {
+		if !j.asked || !j.blame.isAgain && !(j.mayTryAgain && j.off) {
 			w.finds("another try, and nothing from outside asked for it")
 		}
-		if !w.isWanted() {
+		if !w.isWanted() && (j.off || !j.blame.isAgain) {
 			w.finds("another try for nothing")
 		}
 		w.judgeStart()
-		j.off = false
+		j.off, j.blame.isAgain = false, false
+	case skip:
+		j.blame.skip = d.numbers
 	case end:
 		if j.endings++; j.endings > 1 {
 			w.finds("two ends at once")
@@ -196,10 +200,14 @@ func (w *world) judgeDeed(d deed) {
 		if j.asked && !j.paused && w.now.Sub(j.wantedAt) < idleWait {
 			w.finds("ended %v after it was needed", w.now.Sub(j.wantedAt))
 		}
-		j.asked, j.running = false, false
+		j.asked, j.running, j.blame.isAgain = false, false, false
+		clear(j.places)
 	case put:
 		w.judgePut(d)
 	case take:
+		if j.running && j.lost[d.id] && w.isLeftOut(d.id) {
+			w.finds("%s is left out and plugged in, and its page forgets it", d.id)
+		}
 		delete(j.links, d.id)
 		delete(j.lost, d.id)
 	case lose:
@@ -208,9 +216,7 @@ func (w *world) judgeDeed(d deed) {
 		}
 		delete(j.links, d.id)
 		j.lost[d.id] = true
-		if !j.off {
-			w.finds("%s is lost, and the program isn't off", d.id)
-		}
+		w.judgeLost(d.id)
 	case tell:
 		if d.missing == j.missing || d.missing != "" && !(j.off && j.wasMissing) {
 			w.finds("the name of the file is told again, or without a reason: %q", d.missing)
@@ -305,6 +311,7 @@ func (w *world) judgeQuiet() {
 		w.finds("the last try said %q, the program is %d, and the page says %q", w.why, w.life, j.missing)
 	}
 	w.judgeLinks()
+	w.judgeBlameQuiet()
 }
 
 func (w *world) judgeLinks() {
@@ -312,7 +319,7 @@ func (w *world) judgeLinks() {
 	want := map[string]bool{}
 	if w.life == running {
 		for n := range w.plugged {
-			if f, isKnown := models[n]; isKnown {
+			if f, isKnown := models[n]; isKnown && !j.blame.isOut(numberText(n)) {
 				want[f.Key] = true
 			}
 		}

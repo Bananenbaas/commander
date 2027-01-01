@@ -138,6 +138,17 @@ func TestListedComesWithAnErrorWhenTheProgramEnds(t *testing.T) {
 	p.want("nothing runs", fmt.Sprintf("listed in %d: %v", p.run, fmt.Errorf("devices_changed: %w", errEnded)))
 }
 
+func TestAThousandLinesLeaveTheNameOfABadDeviceIn(t *testing.T) {
+	s := newShell(nil, Options{})
+	s.addNews(tellBlamed{"1532:ff02"})
+	for range 2 * maxNews {
+		s.addNews(note{"a line"})
+	}
+	if first := s.news.waiting[0]; first != (tellBlamed{"1532:ff02"}) || s.lost == 0 {
+		t.Errorf("%+v is first, and %d were left out", first, s.lost)
+	}
+}
+
 func TestAThousandEventsLeaveListedIn(t *testing.T) {
 	onBench(t, func(b *bench) {
 		goOn := make(chan struct{})

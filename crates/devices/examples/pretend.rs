@@ -13,7 +13,7 @@ use family_nzxt::Nzxt;
 use family_razer::Razer;
 use sim::nzxt::{FAN, NOTHING, large, reply};
 use sim::razer::{answered, keyboard, mouse, read_only_mouse};
-use sim::{Computer, Fault, Pretend};
+use sim::{Computer, Fault, Pretend, overflows};
 
 const SYNAPSE: &str = "RazerAppEngine.exe";
 const CAM: &str = "NZXT CAM.exe";
@@ -42,6 +42,14 @@ struct Script<R> {
 fn show(name: &str, packet: &[u8]) {
     let bytes: Vec<String> = packet.iter().map(|byte| format!("{byte:02x}")).collect();
     eprintln!("sent {name} {}", bytes.join(" "));
+}
+
+struct PanicsAgain;
+
+impl Drop for PanicsAgain {
+    fn drop(&mut self) {
+        panic!("a second one");
+    }
 }
 
 fn shows_what_is_sent(device: &Pretend, name: &'static str, firmware: [u8; 2]) {
@@ -125,6 +133,14 @@ impl Stage {
                 let device = self.device(name)?;
                 device.fault_at(device.steps(), Fault::CancelNeverEnds);
             }
+            ["overflows", name] => self.device(name)?.answers(|_| vec![overflows(0)]),
+            ["panics_twice", name] => self.device(name)?.answers(|_| {
+                let _again = PanicsAgain;
+                panic!("a first one");
+            }),
+            ["list_overflows", name] => {
+                self.computer.list_overflows_at(self.device(name)?.usb());
+            }
             ["goes_on", name] => self.device(name)?.let_go(),
             ["maker_software_starts"] => self.computer.starts(SYNAPSE),
             ["maker_software_ends"] => self.computer.ends(SYNAPSE),
@@ -193,6 +209,7 @@ fn follows(stage: &Stage, file: &str) {
 }
 
 fn main() -> Result<(), String> {
+    hid::says_what_it_worked_on();
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
     let mut program = Program::new(move || Ok(devices.clone()))

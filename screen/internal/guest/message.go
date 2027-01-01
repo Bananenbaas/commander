@@ -24,6 +24,10 @@ type (
 		Protocol uint32   `json:"protocol"`
 		Log      Level    `json:"log"`
 		Families []string `json:"families"`
+		Skip     []string `json:"skip,omitzero"`
+	}
+	Changed struct {
+		Skip []string `json:"skip,omitzero"`
 	}
 	Stop struct {
 		Why Why `json:"why"`
@@ -156,7 +160,7 @@ var calls = map[callName]callRule{
 	"stop":            order[Stop, Nothing](fromGo, aboutProgram, time.Second),
 	"sleep":           order[Nothing, Nothing](fromGo, aboutProgram, 1500*time.Millisecond),
 	"wake":            order[Nothing, Nothing](fromGo, aboutProgram, 5*time.Second),
-	"devices_changed": order[Nothing, Nothing](fromGo, aboutProgram, 5*time.Second),
+	"devices_changed": order[Changed, Nothing](fromGo, aboutProgram, 5*time.Second),
 	"use":             order[Nothing, Nothing](fromGo, aboutUse, 2*time.Second),
 	"release":         order[Nothing, Nothing](fromGo, aboutUse, 5*time.Second),
 	"apply":           order[Wanted, Nothing](fromGo, aboutUse, 10*time.Second),
