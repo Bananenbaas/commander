@@ -293,6 +293,8 @@ fault c0000005 1532:ff02
   that Windows calls last, when nothing else handled the fault. The panic hook does it for a second panic. The
   line goes out with one call to Windows, without a lock and without memory from the heap, as either can be
   broken by then. It starts with a line end, because another thread can be in the middle of a line.
+- **The line waits for whoever reads stderr.** When that pipe is full and nobody reads it, the program doesn't end
+  until somebody reads it, closes it, or ends the program. Commander always reads it.
 - It also tells Windows to show no error message and to make no report. A program that Commander
   starts has that setting already.
 - **Nobody is named** for an abort, for memory that Windows refuses, and when Windows itself finds the heap
