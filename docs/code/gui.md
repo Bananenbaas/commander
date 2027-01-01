@@ -27,7 +27,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - `renderMain` puts the open page in the window. Around it come the line of a window without an answer, that of a copy that failed, the line after a save, and the save bar.
 - The save bar is drawn once the page is in the window, because Undo looks at which page of buttons shows. After that the pages end their recordings and questions, the bar moves into a popup that asks about its own changes, and the mixer starts or stops.
-- `render` puts the focus back on the control with the same `data-key`, or on what took its place: a tab for a notice that went, the row beside a device's row, the plugin after an installed or removed one, or the place of a new KB7 profile. On the page of a device that only reads, which has no tab, a control that went leaves the focus to the device's row.
+- `render` puts the focus back on the control with the same `data-key`, or on what took its place: a tab for a notice that went, the row beside a device's row, the plugin after an installed or removed one, or the place of a new KB7 profile. On the page of a device that has no tab now, because the device only reads or is a lighting controller without a channel to set, a control that went leaves the focus to the device's row.
 - No redraw runs during a drag, because it would take away the element that is dragged. One follows when the drag ends. `app.js` lets no redraw through before the first state and settings are in.
 
 ## pages.js

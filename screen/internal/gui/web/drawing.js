@@ -130,7 +130,7 @@
         if (!again && key.startsWith("nav:")) {
           again = nav.querySelector('[data-key="nav:' + CSS.escape(o.beside(key.slice(4))) + '"]');
         }
-        if (!again && document.activeElement === document.body && o.onlyReads(o.page())) {
+        if (!again && document.activeElement === document.body && main.querySelector('.dpage:not(:has([role="tab"]))')) {
           again = nav.querySelector('[data-key="nav:' + CSS.escape(o.page()) + '"]');
         }
         if (again) {

@@ -562,7 +562,7 @@
     state: stateNow, stateError: function () { return app.stateError; }, plainError: plainError, NO_COMMANDER: NO_COMMANDER,
     renderTop: renderTop, renderNav: renderNav, syncNotes: syncNotes, attention: attention, watchHeight: watchHeight,
     workDialog: workDialog, savedLine: savedLine, unsaved: unsaved, closing: closing,
-    gamePages: gamePages, kb7Page: kb7Page, tab: kb7Tabs.tab, beside: sidebarDevices.beside, onlyReads: told.onlyReads
+    gamePages: gamePages, kb7Page: kb7Page, tab: kb7Tabs.tab, beside: sidebarDevices.beside
   });
 
   frame.refuseFiles();

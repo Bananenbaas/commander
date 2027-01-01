@@ -12,7 +12,7 @@ import (
 
 func init() {
 	notCompared = append(notCompared, "TestControllerPage", "TestControllerPageWithoutLights", "TestControllerPageWhenNothingIsKnown", "TestControllerPageHeldByItsProgram",
-		"TestControllerPageNeverSet", "TestControllerPageRemoved", "TestControllerPageLightsThatComeLater", "TestControllerPageLightsThatGo", "TestControllerPageLightsThatGoDuringASave", "TestControllerPageRemovedBeforeALateAnswer", "TestControllerPageCantBeSet", "TestControllerPageOnePart",
+		"TestControllerPageNeverSet", "TestControllerPageRemoved", "TestControllerPageLightsThatComeLater", "TestControllerPageLightsThatGo", "TestControllerPageFocusWhenLightsGo", "TestControllerPageLightsThatGoDuringASave", "TestControllerPageRemovedBeforeALateAnswer", "TestControllerPageCantBeSet", "TestControllerPageOnePart",
 		"TestControllerPageAfterALateAnswer", "TestControllerPageOnlyReads", "TestControllerElsewhere", "TestControllerPageLayout", "TestControllerPageInAContrastTheme")
 }
 
@@ -264,6 +264,24 @@ func TestControllerPageLightsThatGo(t *testing.T) {
 	p.savesNow("RGB 2 keeps its color", savedLook{hub, spaceTrader, want})
 	p.changeState(`delete s.units["` + hub + `"].zones[1].empty`)
 	same(t, "RGB 2 with its lights back", p.cards()[1], "RGB 2 / One color / 100%")
+}
+
+func TestControllerPageFocusWhenLightsGo(t *testing.T) {
+	allGo := `s.units["` + hub + `"].zones.forEach(z => { z.empty = true; })`
+	for _, c := range []struct{ on, change, want string }{
+		{hub + ":effect:off", allGo, "nav:" + hub},
+		{hub + ":zone:channel-1", allGo, "nav:" + hub},
+		{"tab:" + hub + ":lighting", allGo, "nav:" + hub},
+		{"rename:" + hub, allGo, "rename:" + hub},
+		{hub + ":zone:channel-2", `s.units["` + hub + `"].zones[1].empty = true`, "tab:" + hub + ":lighting"},
+	} {
+		p := devicePage(t, screen{}, aController(nil))
+		p.setFocus(keyed(c.on))
+		p.changeState(c.change)
+		p.focus("on "+c.on+" once "+c.change, c.want)
+		p.changeState(`s.units["` + hub + `"].zones.forEach(z => { z.empty = false; })`)
+		p.focus("on "+c.on+" once the lights are back", c.want)
+	}
 }
 
 func TestControllerPageLightsThatGoDuringASave(t *testing.T) {
