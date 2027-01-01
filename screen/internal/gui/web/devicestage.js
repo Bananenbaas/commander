@@ -41,7 +41,7 @@
   }
 
   function controller(zones) {
-    return { cls: "cpstage", label: 134, model: { zones: zones }, stage: window.CommanderControllerPic.stage };
+    return { cls: "cpstage", label: 158, model: { zones: zones }, stage: window.CommanderControllerPic.stage };
   }
 
   function summary(kit, zone, look) {

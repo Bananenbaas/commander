@@ -36,7 +36,7 @@ func (p *page) drawController(zones []object, chosen string, pickable []string) 
 		var lit = {};
 		zones.forEach(function (z, i) { if (z.lit) { lit["l" + i] = { color: "#FF9A3D", level: 80 }; } });
 		CommanderBoardPic.observe(box, { zones: zones }, {
-			wide: true, items: items, selected: `+text(p.t, chosen)+`, pickable: `+text(p.t, pickable)+`, label: 134, lit: lit,
+			wide: true, items: items, selected: `+text(p.t, chosen)+`, pickable: `+text(p.t, pickable)+`, label: 158, lit: lit,
 			stage: CommanderControllerPic.stage,
 			onPick: function (key) { picked.push(key); }
 		}).layout();

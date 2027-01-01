@@ -418,6 +418,7 @@ func TestControllerPageLayout(t *testing.T) {
 		"four channels":         channelsOf(4),
 		"five channels":         channelsOf(5),
 		"eight channels":        eightChannels(nil),
+		"eight channels, unset": eightChannels(object{"profiles": profilesWith(nil)}),
 		"eight channels, held":  eightChannels(heldByTheMaker("Acme Studio", name)),
 		"a label of 64 letters": aController(object{"zones": []object{rgb(1, object{"label": strings.Repeat("W", 64)}), rgb(2, object{"label": strings.Repeat("W", 64), "empty": true})}}),
 		"only reads":            aController(object{"readOnly": true, "zones": []object{}, "profiles": object{}, "active": ""}),
@@ -434,7 +435,7 @@ func TestControllerPageLayout(t *testing.T) {
 	}
 	each(t, cases, func(t *testing.T, c one) {
 		p := devicePage(t, screen{theme: c.theme}, c.device)
-		for _, width := range []int{760, 848, 880, 1180} {
+		for _, width := range []int{760, 848, 856, 880, 1180} {
 			p.resize(width, 960)
 			p.pointAway()
 			at := fmt.Sprintf("%s %d", t.Name(), width)
@@ -444,6 +445,9 @@ func TestControllerPageLayout(t *testing.T) {
 				p.controllerContrast(c.theme)
 			}
 			p.pluginFact("no sideways scroll at "+at, `document.documentElement.scrollWidth <= innerWidth && document.getElementById("main").scrollWidth <= document.getElementById("main").clientWidth`)
+			var cut []string
+			p.js(`Array.from(document.querySelectorAll("#main .lpart-text")).filter(n => n.scrollWidth > n.clientWidth).map(n => n.textContent)`, &cut)
+			same(t, "the texts that are cut at "+at, cut, []string{})
 			var left, right []float64
 			p.js(`Array.from(document.querySelectorAll("#main h1, #main .chips, #main .tabs, #main .evpanel > *")).map(n => n.getBoundingClientRect()).filter(r => r.width).map(r => Math.round(r.left))`, &left)
 			p.js(`Array.from(document.querySelectorAll("#main .tabs, #main .evpanel > *")).map(n => n.getBoundingClientRect()).filter(r => r.width).map(r => Math.round(r.right))`, &right)
