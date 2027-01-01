@@ -295,8 +295,8 @@ fault c0000005 1532:ff02
   broken by then. It starts with a line end, because another thread can be in the middle of a line.
 - **The line waits for whoever reads stderr.** When that pipe is full and nobody reads it, the program doesn't end
   until somebody reads it, closes it, or ends the program. Commander always reads it.
-- It also tells Windows to show no error message and to make no report. A program that Commander
-  starts has that setting already.
+- It also tells Windows to show no error message and to make no report. That is for the tests, which end a program
+  on purpose: one that Commander starts has that setting already.
 - **Nobody is named** for an abort, for memory that Windows refuses, and when Windows itself finds the heap
   broken. The program ends then without a call to any of its functions.
 - **The wrong one can be named** when the unsafe code here, a driver or Windows writes over the memory of
