@@ -78,9 +78,6 @@ func (w *world) somebodyEndsIt() {
 
 func (w *world) falls(usb string) {
 	w.trace("%12s    %s ends the program", "", usb)
-	if w.j.blame.isOut(usb) {
-		w.finds("%s ended the program twice, and it is still used", usb)
-	}
 	w.named[usb] = true
 	w.dies(guest.CauseEnded, blamed{usb})
 }
@@ -89,14 +86,12 @@ func (w *world) startsAnew() { w.crashes, w.nameless, w.named = 0, 0, map[string
 
 type judgedBlame struct {
 	ends    map[string]int
-	usbs    map[guest.Place]string
 	skip    []string
-	early   []found
 	isAgain bool
 }
 
 func newJudgedBlame() judgedBlame {
-	return judgedBlame{ends: map[string]int{}, usbs: map[guest.Place]string{}}
+	return judgedBlame{ends: map[string]int{}}
 }
 
 func (o *judgedBlame) isOut(usb string) bool { return o.ends[usb] >= 2 }
@@ -140,24 +135,7 @@ func (w *world) judgeBlameBefore(what happened) {
 		for usb := range maps.Clone(o.ends) {
 			o.isTriedAgain(usb)
 		}
-	case found:
-		o.usbs[e.at] = e.f.USB
-		if o.isOut(e.f.USB) && j.running {
-			o.early = append(o.early, e)
-		}
-	case gone:
-		o.early = slices.DeleteFunc(o.early, func(f found) bool { return f.at == e.at })
-	case became:
-		if e.now.Phase == module.Running {
-			o.early = nil
-		}
 	}
-	for _, e := range o.early {
-		if !o.isOut(e.f.USB) && j.running {
-			j.learns(e)
-		}
-	}
-	o.early = slices.DeleteFunc(o.early, func(e found) bool { return !o.isOut(e.f.USB) })
 }
 
 func (w *world) judgeBlameAfter(what happened) {

@@ -84,7 +84,8 @@ says which one it was, by its USB number.
   device that can't be used.
 - `Skip` tells the program the numbers, so it doesn't list those devices either: a device can end it there too. So all devices
   with that number are left out. The same device under another number, such as a mouse with its cable and with its receiver, is
-  still used there.
+  still used there. When the news of the second end waits for a slow disk, the next program can make its first list before it is
+  told. Then the device is used until the next list, and can end the program once more.
 - **It is tried again** when a look at USB doesn't see it anymore, when it is turned on in Settings, when the file of the
   program was fetched, and when Commander starts. Then it needs two ends again. Nothing is saved.
 - When one is left out, `Again` starts the count of the ends anew for the others. An end without a name, and the first one of a

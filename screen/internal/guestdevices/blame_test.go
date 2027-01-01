@@ -206,45 +206,32 @@ func TestADeviceThatWasNeverFoundIsLeftOutToo(t *testing.T) {
 	p.want("the other one is used", skipsIt, "again", "list", "put razer-mouse 3.u2")
 }
 
-func TestADeviceThatIsLeftOutIsNotUsedWhenTheOldListStillFindsIt(t *testing.T) {
-	p := withThree(t)
-	p.endsBy(false, keyboardUSB)
-	p.findsAll("u1", "u2", "u3")
-	p.endsBy(false, keyboardUSB)
-	p.did = nil
-	p.findsAll("u1", "u2")
-	p.loses("u1")
-	p.want("it began before it was told", "list", "put razer-mouse 3.u2", keyboardOut, "take razer-pad")
-}
-
-func TestWhatTheOldListFoundIsUsedWhenItIsTriedAgainBeforeTheNextList(t *testing.T) {
-	foundTooEarly := func() *play {
+func TestADeviceThatTheOldListStillFindsIsUsedUntilTheNextList(t *testing.T) {
+	foundTooLate := func() *play {
 		p := withThree(t)
 		p.endsBy(false, keyboardUSB)
 		p.findsAll("u1", "u2", "u3")
 		p.endsBy(false, keyboardUSB)
+		p.did = nil
 		p.runs()
 		p.finds("u1", theKeyboard)
-		p.did = nil
+		p.want("it began before it was told", "list", "put razer-keyboard 3.u1")
 		return p
 	}
-	again := func(p *play) { p.turns(false, keyboardID); p.turns(true, keyboardID) }
-	p := foundTooEarly()
-	again(p)
-	p.want("tried again", skipsNone, "put razer-keyboard 3.u1")
-	p = foundTooEarly()
+	p := foundTooLate()
 	p.loses("u1")
-	again(p)
-	p.want("and it went before that", skipsNone)
-	p = foundTooEarly()
-	p.dies(guest.CauseEnded, false)
-	again(p)
-	p.want("and the program ended before that", skipsNone)
-	p = foundTooEarly()
-	p.dies(guest.CauseEnded, false)
-	p.runs()
-	again(p)
-	p.want("and the next one runs", skipsNone)
+	p.want("the next list", "take razer-keyboard", keyboardOut)
+	p = foundTooLate()
+	p.turns(false, keyboardID)
+	p.turns(true, keyboardID)
+	p.want("tried again before that", skipsNone)
+	p = foundTooLate()
+	p.endsBy(false, keyboardUSB)
+	p.findsAll("u2", "u3")
+	p.want("a third end", "list", "put razer-mouse 4.u2", "put razer-pad 4.u3", keyboardOut)
+	if p.noted("left out") != 1 {
+		t.Errorf("%q", p.notes)
+	}
 }
 
 func TestTheSameDeviceUnderAnotherNumberIsStillUsed(t *testing.T) {

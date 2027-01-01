@@ -53,16 +53,8 @@ func (c *core) skips() {
 func (c *core) forgives(which func(usb) bool) {
 	was := len(c.endings)
 	maps.DeleteFunc(c.endings, func(n usb, _ int) bool { return c.isOut(n) && which(n) })
-	if len(c.endings) == was {
-		return
-	}
-	c.skips()
-	passed := c.passed
-	c.passed = nil
-	for _, w := range passed {
-		if c.running {
-			c.finds(w)
-		}
+	if len(c.endings) != was {
+		c.skips()
 	}
 }
 

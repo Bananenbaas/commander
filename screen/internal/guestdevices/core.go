@@ -53,7 +53,6 @@ type core struct {
 	there   there
 
 	endings   map[usb]int
-	passed    []found
 	isLighter bool
 
 	plugged   map[usb]bool
@@ -142,7 +141,6 @@ func (c *core) handle(what happened) {
 			c.finds(w)
 		}
 	case gone:
-		c.passed = slices.DeleteFunc(c.passed, func(f found) bool { return f.at == w.at })
 		c.there.gone(w.at)
 	case listed:
 		c.isListed(w)
@@ -294,7 +292,6 @@ func (c *core) becomes(n guest.Now) {
 	c.running, c.off = n.Phase == module.Running, n.Off
 	switch {
 	case c.running && !wasRunning:
-		c.passed = nil
 		c.misses("")
 		c.listAt = time.Time{}
 		c.lists()
@@ -346,10 +343,6 @@ func (c *core) isThere(id string) bool {
 }
 
 func (c *core) finds(w found) {
-	if n, _ := usbOf(w.f.USB); c.isOut(n) {
-		c.passed = append(c.passed, w)
-		return
-	}
 	id, ok := c.there.found(w)
 	if !ok {
 		return

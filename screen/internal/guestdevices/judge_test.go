@@ -57,13 +57,6 @@ func (j *judge) mayBeThere(id string) bool {
 	return false
 }
 
-func (j *judge) learns(e found) {
-	if j.known[e.f.Key] == nil {
-		j.known[e.f.Key] = map[string]bool{}
-	}
-	j.known[e.f.Key][e.f.USB] = true
-}
-
 func (w *world) judgeAway() {
 	j := &w.j
 	for id := range j.lost {
@@ -122,8 +115,11 @@ func (w *world) judgeBefore(what happened) {
 			clear(j.places)
 		}
 		j.places[e.at] = e.f.Key
-		if j.running && !j.blame.isOut(e.f.USB) {
-			j.learns(e)
+		if j.running {
+			if j.known[e.f.Key] == nil {
+				j.known[e.f.Key] = map[string]bool{}
+			}
+			j.known[e.f.Key][e.f.USB] = true
 		}
 	case gone:
 		delete(j.places, e.at)
@@ -256,9 +252,6 @@ func (w *world) judgePut(d put) {
 	}
 	if at, linked := j.links[d.unit.ID]; linked && j.places[at] != "" {
 		w.finds("%s has two links, %+v and %+v", d.unit.ID, at, d.at)
-	}
-	if usb := j.blame.usbs[d.at]; j.blame.isOut(usb) {
-		w.finds("%s is left out, and %s is put at it", usb, d.unit.ID)
 	}
 	delete(j.lost, d.unit.ID)
 	j.links[d.unit.ID] = d.at
