@@ -63,7 +63,9 @@ func (d *Devices) Found(u layout.Unit, l Link) error {
 			return err
 		}
 	}
-	dev.keep(true)
+	if dev.startKeeping(true) {
+		dev.keep()
+	}
 	return nil
 }
 

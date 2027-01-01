@@ -164,14 +164,15 @@ type rig struct {
 	devs *Devices
 	sw   *gameswitch.Switch
 
-	mu          sync.Mutex
-	remembered  []layout.Unit
-	rememberErr error
-	running     map[string]bool
-	runErr      error
-	reports     []any
-	lines       []string
-	trace       []string
+	mu            sync.Mutex
+	remembered    []layout.Unit
+	rememberErr   error
+	rememberTakes time.Duration
+	running       map[string]bool
+	runErr        error
+	reports       []any
+	lines         []string
+	trace         []string
 }
 
 func (r *rig) logf(format string, args ...any) {
@@ -271,6 +272,10 @@ func (r *rig) connect(reg *module.Registry) {
 		Add: reg.Add,
 		Remember: func(u layout.Unit) error {
 			reg.Modules()
+			r.mu.Lock()
+			takes := r.rememberTakes
+			r.mu.Unlock()
+			time.Sleep(takes)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.remembered = append(r.remembered, u)

@@ -12,6 +12,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const (
@@ -62,7 +63,9 @@ func (l *loop) run() {
 	var r request
 	for l.ctx.Err() == nil {
 		l.step()
-		l.d.keep(false)
+		if l.d.startKeeping(false) {
+			panics.Go(l.d.keep)
+		}
 		l.tell()
 		if r.reply != nil {
 			r.reply <- l.isSent(r.file)

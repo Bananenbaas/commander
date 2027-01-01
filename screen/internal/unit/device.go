@@ -22,6 +22,7 @@ import (
 const (
 	listOrder  = 50
 	answerWait = 5 * time.Second
+	keepWait   = time.Second
 )
 
 var errStopped = errors.New("unit: the device was turned off")
@@ -34,10 +35,10 @@ type Device struct {
 	remember func(layout.Unit) error
 	logf     func(string, ...any)
 
-	mu        sync.Mutex
-	kept      layout.Unit
-	isUnkept  bool
-	isKeeping bool
+	mu       sync.Mutex
+	kept     layout.Unit
+	isUnkept bool
+	keeping  chan struct{}
 
 	unit     layout.Unit
 	link     Link
@@ -65,18 +66,40 @@ func newDevice(u layout.Unit, remember func(layout.Unit) error, logf func(string
 	}
 }
 
-func (d *Device) keep(isFound bool) {
+func (d *Device) isBehind() bool { return d.isUnkept || !reflect.DeepEqual(d.unit, d.kept) }
+
+func (d *Device) startKeeping(isFound bool) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.isUnkept = d.isUnkept || isFound
-	if d.isKeeping {
-		return
+	if d.keeping != nil || !d.isBehind() {
+		return false
 	}
-	d.isKeeping = true
-	defer func() { d.isKeeping = false }()
-	for d.isUnkept || !reflect.DeepEqual(d.unit, d.kept) {
+	d.keeping = make(chan struct{})
+	return true
+}
+
+func (d *Device) keep() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for d.isBehind() {
 		d.isUnkept, d.kept = false, d.unit
 		d.write(d.unit)
+	}
+	close(d.keeping)
+	d.keeping = nil
+}
+
+func (d *Device) waitKept(wait time.Duration) {
+	d.mu.Lock()
+	keeping := d.keeping
+	d.mu.Unlock()
+	if keeping == nil {
+		return
+	}
+	select {
+	case <-keeping:
+	case <-time.After(wait):
 	}
 }
 
@@ -345,5 +368,6 @@ func (i *Instance) Stop(wait time.Duration) bool {
 		return false
 	}
 	i.used = nil
+	i.d.waitKept(min(keepWait, max(0, time.Until(until))))
 	return true
 }

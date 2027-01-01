@@ -132,6 +132,50 @@ func TestADeviceThatNeverTellsAboutItsLights(t *testing.T) {
 	})
 }
 
+func (r *rig) untilStopped() (stopped bool, after time.Duration) {
+	r.t.Helper()
+	in, start := r.instance(cometID), time.Now()
+	stopped = in.Stop(module.StopWait)
+	return stopped, time.Since(start)
+}
+
+func TestASlowDiskHoldsUpNoLighting(t *testing.T) {
+	withRig(t, module.Settings{}, func(r *rig) {
+		r.light(cometID, desktop, lit("one", "#FF0000"))
+		link := r.link("one")
+		link.first = Status{}
+		r.found(dataDevice(cometID, "lighting_controller", "one", "two", "three"), link)
+		r.set(func() { r.rememberTakes = 20 * time.Second })
+		start := time.Now()
+		link.says(withLights("one"))
+		r.light(cometID, desktop, lit("one", "#00FF00"))
+		sent, _ := r.send(cometID, desktop)
+		if took := time.Since(start); !sent || took != 0 {
+			t.Errorf("a save while the disk is slow: sent %v after %v", sent, took)
+		}
+		r.wants("while the disk is slow", link, "one=color[#FF0000]@80", "one=color[#00FF00]@80")
+		if stopped, after := r.untilStopped(); !stopped || after > time.Second {
+			t.Errorf("turned off while the disk is slow: %v after %v", stopped, after)
+		}
+		time.Sleep(time.Minute)
+		r.kept("once the disk is done", 2, "two three")
+	})
+}
+
+func TestTheLightsAreKeptBeforeADeviceHasStopped(t *testing.T) {
+	withRig(t, module.Settings{}, func(r *rig) {
+		link := r.link("one")
+		link.first = Status{}
+		r.found(threeChannels(), link)
+		r.set(func() { r.rememberTakes = 300 * time.Millisecond })
+		link.says(withLights("one"))
+		if stopped, after := r.untilStopped(); !stopped || after != 300*time.Millisecond {
+			t.Errorf("turned off during the write: %v after %v", stopped, after)
+		}
+		r.kept("when it has stopped", 2, "two three")
+	})
+}
+
 func TestLightsThatAreNotRemembered(t *testing.T) {
 	withRig(t, module.Settings{}, func(r *rig) {
 		link := r.link("one")

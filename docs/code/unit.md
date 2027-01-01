@@ -92,9 +92,10 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
 - A device that turns into a form without a page is `Hidden`: `Registry.Modules` leaves
   it out, and its link is released. `Hidden` reads one atomic value, because the registry
   asks it under its own lock.
-- `Device.keep` hands the unit to `Host.Remember`: when the device is found, and from the loop when the zones
-  with lights changed. Only one of the two writes at a time, and that one also writes what changed
-  in the meantime. The other one goes on, so a slow disk doesn't hold up the lighting.
+- `Device.keep` hands the unit to `Host.Remember`: when the device is found, and when the zones
+  with lights changed. `startKeeping` lets only one write at a time, and that one also writes what changed
+  in the meantime. The loop starts it on a goroutine of its own, so a slow disk doesn't hold up the lighting.
+  `Stop` waits at most one second for it, after the device is released.
 - When `Host.Remember` fails, the device works as usual. Only its row while it's away is
   missing after the next start.
 
