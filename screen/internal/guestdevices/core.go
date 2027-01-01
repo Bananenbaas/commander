@@ -262,7 +262,9 @@ func (c *core) switches(on map[string]bool) {
 		}
 		if d.isKnown && isOn && !d.on {
 			turnedOn = true
-			c.forgives(func(n usb) bool { return slices.Contains(d.numbers, n) })
+			c.forgives(func(n usb) bool {
+				return slices.Contains(d.numbers, n) || len(d.numbers) == 0 && madeBy(id, device.Plugged{Vendor: n.vendor})
+			})
 		}
 		d.on, d.isKnown = isOn, true
 	}

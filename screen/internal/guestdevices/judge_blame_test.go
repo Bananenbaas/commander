@@ -126,8 +126,10 @@ func (w *world) judgeBlameBefore(what happened) {
 	case switched:
 		for id, on := range e.on {
 			if was, isKnown := j.on[id]; isKnown && on && !was {
-				for usb := range j.known[id] {
-					o.isTriedAgain(usb)
+				for usb := range maps.Clone(o.ends) {
+					if j.known[id][usb] || j.known[id] == nil {
+						o.isTriedAgain(usb)
+					}
 				}
 			}
 		}

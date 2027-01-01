@@ -206,6 +206,30 @@ func TestADeviceThatWasNeverFoundIsLeftOutToo(t *testing.T) {
 	p.want("the other one is used", skipsIt, "again", "list", "put razer-mouse 3.u2")
 }
 
+func TestARememberedDeviceThatWasNeverFoundIsTriedAgainAfterOffAndOn(t *testing.T) {
+	onRig(t, func(r *rig) {
+		r.remembers(theKeyboard)
+		r.p.plugsIn(theKeyboard)
+		r.p.plugsIn(theMouse)
+		r.p.set(func() { r.p.bad = keyboardUSB })
+		r.begins()
+		time.Sleep(time.Minute)
+		if !r.status(mouseID).Ready() || r.logged("devices: 1532:ff02 is left out") != 1 {
+			t.Errorf("%+v, %q", r.status(mouseID), r.lines)
+		}
+		r.p.set(func() { r.p.bad = "" })
+		for _, on := range []bool{false, true} {
+			if err := r.reg.SetOn(keyboardID, on, module.StopWait); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(time.Minute)
+		}
+		if st := r.status(keyboardID); !st.Ready() || r.p.started() != 3 {
+			t.Errorf("%+v, %d starts", st, r.p.started())
+		}
+	})
+}
+
 func TestADeviceThatTheOldListStillFindsIsUsedUntilTheNextList(t *testing.T) {
 	foundTooLate := func() *play {
 		p := withThree(t)

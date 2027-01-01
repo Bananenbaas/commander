@@ -93,7 +93,8 @@ says which one it was, by its USB number.
 - An end that comes in during a pause counts for nobody.
 
 **What it can't do.** A device that is remembered and ends the program at the first list, before it was ever found in this run of
-Commander, isn't known by its number. Then only the log says so, and its page says "not connected". A device that drops off
+Commander, isn't known by its number. Then only the log says so, and its page says "not connected". When it is turned off and on in Settings,
+every device of its maker that was left out is tried again, because it can be each of them. A device that drops off
 USB by itself when it ends the program is tried again each time a look at USB misses it, so it can go on ending the program.
 And when a healthy device is named, because something else wrote over its memory, that one is left out after two times.
 
