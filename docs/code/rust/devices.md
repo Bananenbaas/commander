@@ -399,3 +399,4 @@ What came with the devices, all from `crates/hid/src/win/`:
 | `Process32FirstW`, `Process32NextW` | the names of the running programs, to see Synapse |
 | `RegGetValueW`, from `advapi32.dll` | `AmbientLightingEnabled`, the setting of Dynamic Lighting. It only reads |
 | `GetSystemTimePreciseAsFileTime` | the time at which a packet was handed over, for a report |
+| `SetErrorMode` | no error message when a fault ends the program. Only `says_what_it_worked_on` brings it in, so the test also fails when it is missing: then `main` doesn't call that anymore |
