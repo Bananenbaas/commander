@@ -211,6 +211,7 @@
     --mb-quiet: CanvasText;
     --mp-ink: CanvasText;
     --bg-raised: Canvas;
+    --text: CanvasText;
     --text-muted: CanvasText;
     --link: Highlight;
   }

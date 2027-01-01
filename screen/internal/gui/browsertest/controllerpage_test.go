@@ -372,6 +372,11 @@ func TestControllerElsewhere(t *testing.T) {
 func (p *page) controllerContrast(theme string) {
 	p.t.Helper()
 	p.deviceContrast(theme)
+	p.controllerColors(theme)
+}
+
+func (p *page) controllerColors(when string) {
+	p.t.Helper()
 	var faults []string
 	p.js(`(function () {
 		var pen = document.createElement("canvas").getContext("2d");
@@ -392,7 +397,7 @@ func (p *page) controllerContrast(theme string) {
 		return out;
 	}())`, &faults)
 	for _, f := range faults {
-		p.t.Errorf("%s: %s", theme, f)
+		p.t.Errorf("%s: %s", when, f)
 	}
 }
 
@@ -455,9 +460,15 @@ func TestControllerPageLayout(t *testing.T) {
 }
 
 func TestControllerPageInAContrastTheme(t *testing.T) {
-	p := devicePage(t, screen{}, aController(nil))
-	p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "forced-colors", "value": "active"}}})
-	p.drawn()
-	p.pluginFact("the lines in a contrast theme", `(all => all.length > 9 && all.every(n => getComputedStyle(n).stroke !== "none"))(Array.from(document.querySelectorAll("#main .mp-line, #main .mb-edge, #main .cp-open, #main .cp-pin, #main .cpstage .mp-body")))`)
-	p.layout(t, "a controller in a contrast theme")
+	for _, theme := range themes {
+		p := devicePage(t, screen{theme: theme}, aController(nil))
+		for _, contrast := range themes {
+			p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "forced-colors", "value": "active"}, {"name": "prefers-color-scheme", "value": contrast}}})
+			p.drawn()
+			when := theme + " in a " + contrast + " contrast theme"
+			p.pluginFact("the lines, "+when, `(all => all.length > 9 && all.every(n => getComputedStyle(n).stroke !== "none"))(Array.from(document.querySelectorAll("#main .mp-line, #main .mb-edge, #main .cp-open, #main .cp-pin, #main .cpstage .mp-body")))`)
+			p.controllerColors(when)
+			p.layout(t, "a controller, "+when)
+		}
+	}
 }
