@@ -311,7 +311,7 @@
     function keepWhatChanged(args) {
       var now = own();
       api.takeLighting(id, args.profile, args.lighting);
-      pg.draft = sums().left(zones(), now, args.lighting);
+      pg.draft = sums().left(zones(), pg.draft, now, args.lighting);
     }
 
     function saveEnded(res, args) {

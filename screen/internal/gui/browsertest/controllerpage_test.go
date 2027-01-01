@@ -12,7 +12,7 @@ import (
 
 func init() {
 	notCompared = append(notCompared, "TestControllerPage", "TestControllerPageWithoutLights", "TestControllerPageWhenNothingIsKnown", "TestControllerPageHeldByItsProgram",
-		"TestControllerPageNeverSet", "TestControllerPageRemoved", "TestControllerPageLightsThatComeLater", "TestControllerPageLightsThatGo", "TestControllerPageCantBeSet", "TestControllerPageOnePart",
+		"TestControllerPageNeverSet", "TestControllerPageRemoved", "TestControllerPageLightsThatComeLater", "TestControllerPageLightsThatGo", "TestControllerPageLightsThatGoDuringASave", "TestControllerPageRemovedBeforeALateAnswer", "TestControllerPageCantBeSet", "TestControllerPageOnePart",
 		"TestControllerPageAfterALateAnswer", "TestControllerPageOnlyReads", "TestControllerElsewhere", "TestControllerPageLayout", "TestControllerPageInAContrastTheme")
 }
 
@@ -264,6 +264,53 @@ func TestControllerPageLightsThatGo(t *testing.T) {
 	p.savesNow("RGB 2 keeps its color", savedLook{hub, spaceTrader, want})
 	p.changeState(`delete s.units["` + hub + `"].zones[1].empty`)
 	same(t, "RGB 2 with its lights back", p.cards()[1], "RGB 2 / One color / 100%")
+}
+
+func TestControllerPageLightsThatGoDuringASave(t *testing.T) {
+	blue := shade("color", "#00AAFF", 75)
+	one := looks{"channel-1": shade("color", "#FF9A3D", 80)}
+	both := looks{"channel-1": shade("color", "#FF9A3D", 80), "channel-3": blue}
+	threeWithBlue := threeAreSet()
+	threeWithBlue["channel-3"] = blue
+	each(t, map[string]struct {
+		profiles, zones object
+		sent            looks
+	}{
+		"nothing was set":       {nil, object{"zones": sixChannels("456", "456")}, looks{"channel-3": blue}},
+		"another one was set":   {object{spaceTrader: one}, object{"zones": sixChannels("456", "456")}, both},
+		"it was off":            {object{spaceTrader: threeAreSet()}, object{"zones": sixChannels("456", "456")}, threeWithBlue},
+		"the only one with any": {object{spaceTrader: one}, object{"zones": sixChannels("12456", "456")}, both},
+	}, func(t *testing.T, c struct {
+		profiles, zones object
+		sent            looks
+	}) {
+		p := devicePage(t, screen{}, aController(withAll(object{"profiles": profilesWith(c.profiles)}, c.zones)))
+		clicking(ofHub("zone:channel-3"))(p)
+		clicking(ofHub("effect:color"))(p)
+		p.next(unitLighting, object{"wait": true})
+		p.savesNow("the color", savedLook{hub, spaceTrader, c.sent})
+		p.changeState(`s.units["` + hub + `"].zones[2].empty = true`)
+		p.release(unitLighting, 1)
+		p.forward(time.Second)
+		p.bar("after the answer", "")
+		p.fromNow()
+		p.changeState(`delete s.units["` + hub + `"].zones[2].empty; s.units["` + hub + `"].profiles["` + spaceTrader + `"] = ` + text(t, c.sent))
+		p.bar("with the lights back", "")
+		same(t, "RGB 3 with its lights back", p.cards()[2], "RGB 3 / One color / 75%")
+		same(t, "the saves after it", p.unitSaves(), []savedLook{})
+	})
+}
+
+func TestControllerPageRemovedBeforeALateAnswer(t *testing.T) {
+	p := devicePage(t, screen{}, aController(object{"profiles": profilesWith(object{spaceTrader: looks{"channel-3": shade("off", "", 75)}})}))
+	clicking(ofHub("zone:channel-3"), ofHub("effect:color"))(p)
+	p.givesUpOn(unitLighting, clicking(saveButton))
+	clicking(ofHub("remove"))(p)
+	p.changeState(`s.units["` + hub + `"].zones[2].empty = true`)
+	p.answersAll(unitLighting)
+	p.bar("after the answer", deviceAsks)
+	p.savesNow("the removal", savedLook{hub, spaceTrader, nil})
+	p.bar("in the end", "")
 }
 
 func TestControllerPageCantBeSet(t *testing.T) {

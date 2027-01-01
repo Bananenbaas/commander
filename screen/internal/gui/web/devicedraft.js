@@ -65,15 +65,18 @@
       });
     }
 
-    function left(zones, now, sent) {
-      if (isSame(zones, now, sent)) {
+    function left(zones, draft, now, sent) {
+      var open = zones.filter(canSet);
+      var wasSent = open.some(function (z) { return at(sent, z.id); });
+      var isAskedFor = !!draft && draft.isRemoved || wasSent;
+      if (isSame(open, now, sent) || !now && !isAskedFor) {
         return null;
       }
-      var isRemoved = !now || zones.some(function (z) {
+      var isRemoved = !now || open.some(function (z) {
         return !lookIn(now, z.id).effect && !!at(sent, z.id);
       });
       var out = Object.create(null);
-      zones.forEach(function (z) {
+      open.forEach(function (z) {
         var look = lookIn(now, z.id);
         if (!now || !look.effect) {
           return;
