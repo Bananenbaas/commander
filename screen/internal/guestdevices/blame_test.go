@@ -230,6 +230,21 @@ func TestARememberedDeviceThatWasNeverFoundIsTriedAgainAfterOffAndOn(t *testing.
 	})
 }
 
+func TestADeviceThatWasGoneWhenItWasLeftOutIsTriedAgainWhenItIsBack(t *testing.T) {
+	p := withThree(t)
+	p.endsBy(false, keyboardUSB)
+	p.findsAll("u1", "u2", "u3")
+	p.becomes(module.Stopping, guest.CauseEnded, false)
+	p.sees(mouse, pad)
+	p.did = nil
+	p.happens(blamed{keyboardUSB})
+	p.becomes(module.Stopped, guest.CauseEnded, false)
+	p.findsAll("u2", "u3")
+	p.want("left out", skipsIt, "again", "list", "put razer-mouse 3.u2", "put razer-pad 3.u3")
+	p.sees(keyboard, mouse, pad)
+	p.want("and back", skipsNone, "list")
+}
+
 func TestADeviceThatTheOldListStillFindsIsUsedUntilTheNextList(t *testing.T) {
 	foundTooLate := func() *play {
 		p := withThree(t)

@@ -114,12 +114,12 @@ func (w *world) judgeBlameBefore(what happened) {
 			o.isAgain = o.isAgain || o.ends[e.usb] == 2
 		}
 	case plugged:
-		now := map[string]bool{}
+		stayed := map[string]bool{}
 		for _, p := range e.list {
-			now[numberText(p.Product)] = true
+			_, stayed[numberText(p.Product)] = j.numbers[p.Product]
 		}
 		for usb := range maps.Clone(o.ends) {
-			if e.err == nil && !now[usb] {
+			if e.err == nil && !stayed[usb] {
 				o.isTriedAgain(usb)
 			}
 		}

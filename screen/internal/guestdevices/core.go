@@ -239,7 +239,11 @@ func (c *core) sees(w plugged) {
 		}
 	}
 	if c.cantLook = w.err != nil; !c.cantLook {
-		c.forgives(func(n usb) bool { _, isThere := c.plugged[n]; return !isThere })
+		c.forgives(func(n usb) bool {
+			_, was := before[n]
+			_, isThere := c.plugged[n]
+			return !was || !isThere
+		})
 	}
 	for n := range c.plugged {
 		if _, was := before[n]; !was {
