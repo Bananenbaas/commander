@@ -4,6 +4,7 @@
 (function () {
   var EFFECTS = { color: "One color", off: "Off" };
   var NOT_SET = "Not set by Commander";
+  var CANT_BE_SET = "Can't be set in Commander yet";
   var NO_LIGHTS = "No lights connected";
   var ALL_PARTS = "All parts";
   var ABOUT = { mouse: "About this mouse", keyboard: "About this keyboard" };
@@ -49,7 +50,10 @@
     if (zone.empty) {
       return [kit.words(NO_LIGHTS)];
     }
-    if (zone.untried || !look || !look.effect) {
+    if (zone.untried) {
+      return [kit.words(CANT_BE_SET)];
+    }
+    if (!look || !look.effect) {
       return [kit.words(NOT_SET)];
     }
     return look.effect === "color" ? kit.lamp(look, EFFECTS.color, "", look.brightness + "%") : [kit.words(EFFECTS.off)];

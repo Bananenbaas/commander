@@ -1010,7 +1010,8 @@ A lighting controller has the page of a mouse, with a channel in place of each p
 | NZXT RGB & Fan Controller · lighting controller (the line under the heading) |
 | RGB 1 (the name of a channel, as printed on the device; it comes with the device's data) |
 | No lights connected (a channel without lights) |
-| Not set by Commander (a channel that was never set, and one that Commander can't set) |
+| Not set by Commander (a channel that was never set) |
+| Can't be set in Commander yet (a channel with lights that Commander can't set, approved 2027-01-02) |
 | No lights are connected to the RGB & Fan Controller. / To set lighting here, turn off your PC, then connect a light strip or a fan with lights to the RGB & Fan Controller. (while no channel has lights) |
 
 - "No lights connected" only shows when the device said so. While Commander couldn't ask yet, every

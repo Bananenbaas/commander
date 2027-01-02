@@ -4,6 +4,7 @@
 .cpstage .cp-num.cp-none { fill: var(--text-muted); }
 .cpstage .cp-ring { fill: var(--link); }
 .cpstage .cp-open { stroke-dasharray: 4 4; }
+.cpstage .mpfixedpart :is(.lpart-sum, .lpart-text) { white-space: normal; }
 .cpstage .mpstage { height: clamp(330px, calc(100vh - 690px), 340px); }
 .cpstage .mpstage.cp-tall { height: 380px; }
 .lstage:has(> .cpstage > .lpartlist:empty) { display: none; }

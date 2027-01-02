@@ -21,6 +21,7 @@ const (
 	hubGames      = "Desktop / Space Trader / Deep Dive / Music / Lighting / "
 	noLights      = "No lights connected"
 	notSet        = "Not set by Commander"
+	cantBeSet     = "Can't be set in Commander yet"
 	noLightsOnHub = "No lights are connected to the RGB & Fan Controller. / To set lighting here, turn off your PC, then connect a light strip or a fan with lights to the RGB & Fan Controller."
 )
 
@@ -149,7 +150,11 @@ func TestControllerPageWhenNothingIsKnown(t *testing.T) {
 	p := devicePage(t, screen{width: 1180, height: 960}, aController(withAll(object{"zones": sixChannels("", "456"), "profiles": profilesWith(nil)}, heldByCAM())))
 	var want []string
 	for n := 1; n <= 6; n++ {
-		want = append(want, fmt.Sprintf("RGB %d / %s", n, notSet))
+		says := notSet
+		if n > 3 {
+			says = cantBeSet
+		}
+		want = append(want, fmt.Sprintf("RGB %d / %s", n, says))
 	}
 	p.cardsAre("before the first answer", want...)
 	if says := p.say("#main .dpage"); strings.Contains(strings.ToLower(says), "no lights") {
@@ -333,7 +338,7 @@ func TestControllerPageRemovedBeforeALateAnswer(t *testing.T) {
 
 func TestControllerPageCantBeSet(t *testing.T) {
 	p := devicePage(t, screen{width: 1180, height: 960}, aController(object{"zones": sixChannels("56", "456")}))
-	p.cardsAre("with lights on one that can't be set", "RGB 1 / One color / 80%", "RGB 2 / One color / 100%", "RGB 3 / Off", "RGB 4 / "+notSet, "RGB 5 / "+noLights, "RGB 6 / "+noLights)
+	p.cardsAre("with lights on one that can't be set", "RGB 1 / One color / 80%", "RGB 2 / One color / 100%", "RGB 3 / Off", "RGB 4 / "+cantBeSet, "RGB 5 / "+noLights, "RGB 6 / "+noLights)
 	p.pluginFact("its card has no button and its connector no click", `!document.querySelector('#main [data-key="`+hub+`:zone:channel-4"]') && document.querySelectorAll("#main .cpstage .mp-hit").length === 3 &&
 		document.querySelectorAll("#main .cp-open").length === 2 && document.querySelectorAll("#main .mp-line").length === 4`)
 	clicking(ofHub("effect:off"))(p)
@@ -342,7 +347,7 @@ func TestControllerPageCantBeSet(t *testing.T) {
 	p.savesNow("a change beside it", savedLook{hub, spaceTrader, want})
 
 	p = devicePage(t, screen{width: 1180, height: 960}, aController(object{"zones": sixChannels("12356", "456"), "profiles": profilesWith(nil)}))
-	p.cardsAre("with lights only there", "RGB 1 / "+noLights, "RGB 2 / "+noLights, "RGB 3 / "+noLights, "RGB 4 / "+notSet, "RGB 5 / "+noLights, "RGB 6 / "+noLights)
+	p.cardsAre("with lights only there", "RGB 1 / "+noLights, "RGB 2 / "+noLights, "RGB 3 / "+noLights, "RGB 4 / "+cantBeSet, "RGB 5 / "+noLights, "RGB 6 / "+noLights)
 	p.pluginFact("nothing to set, and no notice", `!document.querySelector('#main .mpservice, #main .chip, #main [role="tablist"], #main .ltile, #main .lpart button, #main .cp-ring')`)
 }
 
@@ -431,6 +436,7 @@ func TestControllerPageLayout(t *testing.T) {
 		"no lights":             aController(object{"zones": sixChannels("123456", "456")}),
 		"no lights, long":       aController(object{"name": name, "zones": sixChannels("123456", "")}),
 		"never set":             aController(object{"zones": sixChannels("6", "5"), "profiles": profilesWith(nil)}),
+		"can't be set":          aController(object{"zones": sixChannels("", "456")}),
 		"one channel":           channelsOf(1),
 		"three channels":        channelsOf(3),
 		"four channels":         channelsOf(4),
